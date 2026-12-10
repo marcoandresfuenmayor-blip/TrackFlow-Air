@@ -457,7 +457,7 @@ tr.dr:hover td{background:var(--lightgreen);cursor:pointer;}
 
         <!-- LO URGENTE PRIMERO -->
         <div id="urgent-panel" style="display:none;background:#FEF2F2;border:1.5px solid #FCA5A5;border-radius:12px;padding:14px 16px;margin-bottom:16px;">
-          <div style="font-size:13px;font-weight:800;color:#991B1B;margin-bottom:10px;display:flex;align-items:center;gap:6px;">🚨 Requiere tu atención</div>
+          <div style="font-size:13px;font-weight:800;color:#991B1B;margin-bottom:10px;display:flex;align-items:center;gap:6px;">🚨 <span data-i18n="urgent.panel.title">Requiere tu atención</span></div>
           <div id="urgent-list" style="display:flex;flex-direction:column;gap:7px;"></div>
         </div>
 
@@ -550,7 +550,7 @@ tr.dr:hover td{background:var(--lightgreen);cursor:pointer;}
               <button class="qbtn" onclick="aiAsk('¿Qué aerolínea me conviene más según tarifa promedio por kg y tasa de incidencias? Compara')" data-i18n="dash.q8">Comparar aerolíneas</button>
               <button class="qbtn" onclick="aiAsk('Dame las 3 acciones más urgentes que debo hacer hoy según el estado actual de mis envíos')" data-i18n="dash.q9">¿Qué hago hoy?</button>
             </div>
-            <div id="ai-result" class="ai-bubble">Pregúntame sobre tus vuelos, agencias, guías AWB, costos o estado de carga.</div>
+            <div id="ai-result" class="ai-bubble" data-i18n="dash.ai.placeholder">Pregúntame sobre tus vuelos, agencias, guías AWB, costos o estado de carga.</div>
           </div>
         </div>
         </div>
@@ -760,7 +760,7 @@ tr.dr:hover td{background:var(--lightgreen);cursor:pointer;}
       <div class="screen" id="s-notifications">
         <div class="card">
           <div class="ch"><span class="ct" data-i18n="nav.notifications">Notificaciones</span><button class="btn sm" onclick="clearNotifs()" data-i18n="notif.clearall">Limpiar todo</button></div>
-          <div id="notif-list"><div class="ni-item"><div class="ni-dot" style="background:var(--green)"></div><div><div class="ni-s">Bienvenido a TrackFlow Air — Jet Fresh Flowers Distributors. Datos sincronizados con SharePoint.</div><div class="ni-ts">Ahora</div></div></div></div>
+          <div id="notif-list"><div class="ni-item"><div class="ni-dot" style="background:var(--green)"></div><div><div class="ni-s" data-i18n="notif.welcome">Bienvenido a TrackFlow Air — Jet Fresh Flowers Distributors.</div><div class="ni-ts" data-i18n="common.now">Ahora</div></div></div></div>
         </div>
       </div>
 
@@ -1292,10 +1292,10 @@ async function initApp() {
   var initials = name.split(' ').map(function(w){return w[0]||'';}).join('').slice(0,2).toUpperCase();
   document.getElementById('user-av').textContent = initials || 'JF';
   loadLocalCFG();
-  setSyncStatus('syncing', 'Cargando datos…');
+  setSyncStatus('syncing', T('sync.loading'), function(){ return ['syncing', T('sync.loading')]; });
   await loadLocalFallback();
   await loadCFG_SP();
-  setSyncStatus('ok', 'Sesión activa ✓');
+  setSyncStatus('ok', T('sync.sessionactive'), function(){ return ['ok', T('sync.sessionactive')]; });
   maybeShowTour();
   autoUpdateAllStatuses();
   renderDash();
@@ -1329,17 +1329,17 @@ function persistDB() {
   } catch(e) {
     var isQuota = e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22);
     if (isQuota) {
-      setSyncStatus('err', '⚠ SIN ESPACIO');
+      setSyncStatus('err', '⚠ '+T('sync.nospace'), function(){ return ['err', '⚠ '+T('sync.nospace')]; });
       toast(T('toast.storagefull'), 'err');
       // Aviso persistente porque es pérdida de datos real
       var banner = document.getElementById('storage-alert');
       if (banner) {
         banner.style.display = 'block';
-        banner.innerHTML = '<strong>⚠ ALMACENAMIENTO LLENO — tus últimos cambios NO se guardaron.</strong><br>'
-          + 'El navegador solo permite ~5 MB. Las fotos de POD y los PDF de AWB son lo que más ocupa. '
-          + '<button class="btn xs" style="margin-top:6px;" onclick="exportBackup()">💾 Exportar respaldo ahora</button> '
-          + '<button class="btn xs danger" style="margin-top:6px;" onclick="purgePODs()">🗑 Borrar PODs</button> '
-          + '<button class="btn xs danger" style="margin-top:6px;" onclick="purgeAWBs()">🗑 Borrar PDF de AWB</button>';
+        banner.innerHTML = '<strong>⚠ '+T('storagealert.title')+'</strong><br>'
+          + T('storagealert.body')+' '
+          + '<button class="btn xs" style="margin-top:6px;" onclick="exportBackup()">💾 '+T('storagealert.exportnow')+'</button> '
+          + '<button class="btn xs danger" style="margin-top:6px;" onclick="purgePODs()">🗑 '+T('storagealert.deletepods')+'</button> '
+          + '<button class="btn xs danger" style="margin-top:6px;" onclick="purgeAWBs()">🗑 '+T('storagealert.deleteawbs')+'</button>';
       }
     } else {
       console.error('Error al guardar:', e);
@@ -1821,12 +1821,12 @@ async function loadLocalFallback() {
     Object.keys(pendingA).forEach(function(k){ agById[k] = pendingA[k]; });
     DB.agencies = Object.keys(agById).map(function(k){ return agById[k]; });
     persistDB(); // refresca la caché local de respaldo
-    setSyncStatus('ok', 'Datos cargados ✓');
+    setSyncStatus('ok', T('sync.dataloaded'), function(){ return ['ok', T('sync.dataloaded')]; });
     updateSyncPendingBanner();
     if (Object.keys(pendingF).length || Object.keys(pendingA).length) retryPendingSync();
   } catch(e) {
     console.error('Error cargando datos de Supabase:', e);
-    setSyncStatus('err', '⚠ Sin conexión a la base de datos');
+    setSyncStatus('err', '⚠ '+T('sync.noconnection'), function(){ return ['err', '⚠ '+T('sync.noconnection')]; });
     toast(T('toast.loaddataerr') + ': ' + (e.message||e), 'err');
     // Respaldo: si Supabase no responde, usar la última copia local conocida
     try {
@@ -1852,14 +1852,14 @@ async function saveFlight_SP(f) {
     }
     delete f._pendingSync;
     persistDB();
-    setSyncStatus('ok', 'Guardado ✓');
+    setSyncStatus('ok', T('sync.saved'), function(){ return ['ok', T('sync.saved')]; });
     updateSyncPendingBanner();
   } catch(e) {
     console.error('Error al guardar vuelo en Supabase:', e);
     f._pendingSync = true;
     persistDB(); // que quede marcado como pendiente aunque se recargue la página
     toast(T('toast.savedberr') + ': ' + (e.message||e), 'err');
-    setSyncStatus('err', '⚠ Error al guardar');
+    setSyncStatus('err', '⚠ '+T('sync.saveerror'), function(){ return ['err', '⚠ '+T('sync.saveerror')]; });
     updateSyncPendingBanner();
   }
 }
@@ -1890,7 +1890,7 @@ async function saveAgency_SP(a) {
 
 async function deleteFlight_SP(id) {
   var doomed = DB.flights.find(function(x){ return x.id === id; });
-  if (doomed) logAudit(doomed, doomed, (doomed.createdby||'Sistema'), 'delete');
+  if (doomed) logAudit(doomed, doomed, (doomed.createdby||T('common.system')), 'delete');
   DB.flights = DB.flights.filter(function(x){ return x.id !== id; });
   try {
     if (id && String(id).indexOf('local_') !== 0) {
@@ -2013,14 +2013,14 @@ async function handleAWBUpload(e) {
   var zone = document.getElementById('awb-zone');
   var stat = document.getElementById('awb-status');
   var txt = document.getElementById('awb-zone-txt');
-  txt.textContent = 'Procesando ' + file.name + '…';
-  stat.textContent = 'Extrayendo texto del PDF (gratis, sin IA)…';
+  txt.textContent = T('pod.processing').replace('{name}', file.name);
+  stat.textContent = T('awb.extracting');
   stat.className = 'upload-status ok';
 
   if (file.type.startsWith('image/')) {
-    stat.textContent = '⚠ Solo se pueden leer archivos PDF. Si tienes el AWB en imagen, pide el PDF a la agencia o ingresa los datos manualmente.';
+    stat.textContent = T('awb.onlypdf');
     stat.className = 'upload-status err';
-    txt.textContent = 'Clic para subir AWB PDF / Imagen';
+    txt.textContent = T('nf.uploadawb.cta');
     e.target.value = ''; return;
   }
 
@@ -2048,11 +2048,11 @@ async function handleAWBUpload(e) {
       try {
         var MAX_AWB_PDF = 1.5 * 1024 * 1024; // mismo tope que los POD en PDF
         if (file.size > MAX_AWB_PDF) {
-          awbSaveNote = ' · el PDF pesa ' + Math.round(file.size/1024) + ' KB y no se guardó en la nube (máx 1500 KB) — los datos extraídos sí se guardan';
+          awbSaveNote = ' · ' + T('awb.toobig').replace('{kb}', Math.round(file.size/1024));
         } else {
           var infoAwb = storageInfo();
           if (infoAwb.bytes + file.size * 1.4 > 4.5 * 1024 * 1024) {
-            awbSaveNote = ' · sin espacio para guardar el PDF en la nube (libera espacio en Configuración) — los datos extraídos sí se guardan';
+            awbSaveNote = ' · ' + T('awb.nospace');
           } else {
             var awbDataUrl = await new Promise(function(res){
               var r2 = new FileReader();
@@ -2062,7 +2062,7 @@ async function handleAWBUpload(e) {
             });
             if (awbDataUrl) {
               pendingAWB = { name: file.name, url: awbDataUrl };
-              awbSaveNote = ' · PDF guardado en la nube ✓';
+              awbSaveNote = ' · ' + T('awb.savedok');
             }
           }
         }
@@ -2133,7 +2133,7 @@ async function handleAWBUpload(e) {
           var tipNum = document.getElementById('tip-flight-day');
           if (tipNum) {
             tipNum.style.display = 'flex';
-            document.getElementById('tip-flight-day-txt').textContent = 'Día de salida detectado del número de vuelo: día ' + parsed.departureDay + '. Se sugirió el ETD — ajusta la hora exacta si es necesario.';
+            document.getElementById('tip-flight-day-txt').textContent = T('awb.daydetected').replace('{d}', parsed.departureDay);
           }
         }
       }
@@ -2142,24 +2142,24 @@ async function handleAWBUpload(e) {
       if (parsed.commodity) { sv('f-commodity', parsed.commodity); filledCount++; }
       if (parsed.agencyName) {
         document.getElementById('tip-agency-detected').style.display = 'flex';
-        document.getElementById('tip-agency-detected-txt').textContent = 'Agencia detectada en el PDF: "' + parsed.agencyName + '" — selecciónala en el campo de arriba si ya existe, o créala en Agencias.';
+        document.getElementById('tip-agency-detected-txt').textContent = T('awb.agencydetected').replace('{agency}', parsed.agencyName);
         filledCount++;
       }
       calcAll();
       // Panel de depuración: muestra el texto crudo y los campos detectados
       if (filledCount > 0) {
-        stat.textContent = '✓ ' + filledCount + ' campos extraídos gratis desde ' + file.name + ' (sin costo de IA)' + awbSaveNote;
+        stat.textContent = '✓ ' + T('awb.fieldsextracted').replace('{n}', filledCount).replace('{name}', file.name) + awbSaveNote;
         stat.className = 'upload-status ok';
-        txt.textContent = 'AWB cargado: ' + file.name;
+        txt.textContent = T('awb.uploaded').replace('{name}', file.name);
       } else {
-        stat.textContent = '⚠ No se detectaron campos automáticamente. El formato puede ser diferente — completa manualmente, o usa Claude IA (Configuración) para PDFs complejos.' + awbSaveNote;
+        stat.textContent = T('awb.nofieldsdetected') + awbSaveNote;
         stat.className = 'upload-status err';
-        txt.textContent = 'Clic para subir AWB PDF / Imagen';
+        txt.textContent = T('nf.uploadawb.cta');
       }
     } catch(err) {
-      stat.textContent = 'No se pudo leer el PDF — completa los campos manualmente. (' + (err.message||'error') + ')';
+      stat.textContent = T('awb.readerror').replace('{err}', err.message||'error');
       stat.className = 'upload-status err';
-      txt.textContent = 'Clic para subir AWB PDF / Imagen';
+      txt.textContent = T('nf.uploadawb.cta');
     }
     e.target.value = '';
   };
@@ -2219,13 +2219,13 @@ function fmtTimeInTZ(date, tz, withDayDiff, refDate) {
   if (!date || isNaN(new Date(date))) return '';
   var d = new Date(date);
   var opts = { hour:'numeric', minute:'2-digit', hour12:true, timeZone:tz };
-  var s = new Intl.DateTimeFormat('es-EC', opts).format(d);
+  var s = new Intl.DateTimeFormat(lang==='en'?'en-US':'es-EC', opts).format(d);
   if (withDayDiff && refDate) {
     // Detecta si el día en esa zona es distinto al día de referencia (para NZ, etc.)
     var dayThere = new Intl.DateTimeFormat('en-CA', { timeZone:tz, year:'numeric', month:'2-digit', day:'2-digit' }).format(d);
     var dayRef = new Intl.DateTimeFormat('en-CA', { timeZone:HOME_TZ.tz, year:'numeric', month:'2-digit', day:'2-digit' }).format(new Date(refDate));
-    if (dayThere > dayRef) s += ' (+1 día)';
-    else if (dayThere < dayRef) s += ' (−1 día)';
+    if (dayThere > dayRef) s += ' ('+T('tz.plusday')+')';
+    else if (dayThere < dayRef) s += ' ('+T('tz.minusday')+')';
   }
   return s;
 }
@@ -2764,8 +2764,8 @@ async function handlePODUpload(e) {
   var MAX_PDF = 1.5 * 1024 * 1024; // los PDF no se pueden comprimir aquí
 
   stat.className = 'upload-status ok';
-  stat.textContent = 'Procesando ' + file.name + '…';
-  txt.textContent = 'Procesando ' + file.name + '…';
+  stat.textContent = T('pod.processing').replace('{name}', file.name);
+  txt.textContent = T('pod.processing').replace('{name}', file.name);
 
   try {
     var dataUrl, finalKB;
@@ -2781,8 +2781,8 @@ async function handlePODUpload(e) {
     } else {
       if (file.size > MAX_PDF) {
         stat.className = 'upload-status err';
-        stat.textContent = '⚠ El PDF pesa ' + Math.round(file.size/1024) + ' KB (máx 1500 KB). Comprímelo o sube una foto.';
-        txt.textContent = 'Clic para subir POD (foto o PDF)';
+        stat.textContent = T('pod.toobig').replace('{kb}', Math.round(file.size/1024));
+        txt.textContent = T('pod.clicktoupload');
         e.target.value = ''; return;
       }
       dataUrl = await new Promise(function(res, rej){
@@ -2798,8 +2798,8 @@ async function handlePODUpload(e) {
     var info = storageInfo();
     if (info.bytes + dataUrl.length > 4.5 * 1024 * 1024) {
       stat.className = 'upload-status err';
-      stat.textContent = '⚠ Sin espacio (usando ' + info.kb + ' KB). Exporta un respaldo y libera PODs en Configuración.';
-      txt.textContent = 'Clic para subir POD (foto o PDF)';
+      stat.textContent = T('pod.nospace').replace('{kb}', info.kb);
+      txt.textContent = T('pod.clicktoupload');
       e.target.value = ''; return;
     }
 
@@ -2807,13 +2807,13 @@ async function handlePODUpload(e) {
     var origKB = Math.round(file.size/1024);
     stat.className = 'upload-status ok';
     stat.textContent = isImage
-      ? '✓ POD listo: ' + file.name + ' (comprimido de ' + origKB + ' KB a ' + finalKB + ' KB)'
-      : '✓ POD listo: ' + file.name + ' (' + finalKB + ' KB)';
-    txt.textContent = 'POD adjunto: ' + file.name;
+      ? T('pod.ready.compressed').replace('{name}', file.name).replace('{orig}', origKB).replace('{final}', finalKB)
+      : T('pod.ready').replace('{name}', file.name).replace('{final}', finalKB);
+    txt.textContent = T('pod.attached').replace('{name}', file.name);
   } catch(err) {
     stat.className = 'upload-status err';
-    stat.textContent = '⚠ No se pudo procesar el archivo: ' + err.message;
-    txt.textContent = 'Clic para subir POD (foto o PDF)';
+    stat.textContent = T('pod.processerror').replace('{msg}', err.message);
+    txt.textContent = T('pod.clicktoupload');
   }
   e.target.value = '';
 }
@@ -3077,13 +3077,13 @@ function onScanFreqChange() {
   var pct = Math.round(monthlyCalls / FREE_CALLS * 100);
   var maxFlightsFree = Math.floor(FREE_CALLS / checksPerFlight);
   var color = monthlyCalls > FREE_CALLS ? 'var(--red)' : (monthlyCalls > FREE_CALLS*0.8 ? '#B45309' : 'var(--green)');
-  var msg = '<strong>Estimado con ' + flightsBase + ' vuelos/mes:</strong> ~<strong>' + monthlyCalls + ' consultas/mes</strong>';
-  if (perMonth === 0) msg += ' <span style="color:var(--t3);">(sin vuelos aún; 77 es una operación típica)</span>';
-  msg += '<br>Plan gratuito AviationStack: <strong>100 consultas/mes</strong> · <strong style="color:'+color+';">' + pct + '% del límite</strong>';
+  var msg = '<strong>'+T('scanusage.estimate').replace('{n}',flightsBase)+':</strong> ~<strong>'+T('scanusage.callspermonth').replace('{n}',monthlyCalls)+'</strong>';
+  if (perMonth === 0) msg += ' <span style="color:var(--t3);">('+T('scanusage.noflightsyet')+')</span>';
+  msg += '<br>'+T('scanusage.freeplan')+': <strong>100 '+T('scanusage.callsperlabel')+'</strong> · <strong style="color:'+color+';">' + pct + '% '+T('scanusage.oflimit')+'</strong>';
   if (monthlyCalls > FREE_CALLS) {
-    msg += '<br><span style="color:var(--red);">⚠ Excede el plan gratuito (100/mes). A esta frecuencia el gratis alcanza para ~<strong>' + maxFlightsFree + ' vuelos/mes</strong>. El gratuito sirve para PROBAR; para uso continuo necesitarás un plan de pago de AviationStack.</span>';
+    msg += '<br><span style="color:var(--red);">⚠ '+T('scanusage.exceeds').replace('{n}',maxFlightsFree)+'</span>';
   } else {
-    msg += '<br><span style="color:var(--green);">✓ Cabe en el plan gratuito (alcanza para ~' + maxFlightsFree + ' vuelos/mes a esta frecuencia).</span>';
+    msg += '<br><span style="color:var(--green);">✓ '+T('scanusage.fits').replace('{n}',maxFlightsFree)+'</span>';
   }
   box.innerHTML = msg;
 }
@@ -3248,30 +3248,30 @@ async function checkLive(num, flightId) {
       }
       return;
     } else if (aero && aero.error === 'auth') {
-      document.getElementById('live-body').innerHTML = autoBox + '<div class="ai-bubble" style="font-size:11px;color:var(--red);">La API Key de AviationStack no es válida. Revísala en Configuración.</div>';
+      document.getElementById('live-body').innerHTML = autoBox + '<div class="ai-bubble" style="font-size:11px;color:var(--red);">'+T('live.err.auth')+'</div>';
       return;
     } else if (aero && aero.error === 'limit') {
-      document.getElementById('live-body').innerHTML = autoBox + '<div class="ai-bubble" style="font-size:11px;">Se alcanzó el límite mensual de consultas de AviationStack (100/mes en el plan gratuito). El estado de arriba se calcula por horario.</div>';
+      document.getElementById('live-body').innerHTML = autoBox + '<div class="ai-bubble" style="font-size:11px;">'+T('live.err.limit')+'</div>';
       return;
     } else if (aero && aero.error === 'ratelimit') {
-      document.getElementById('live-body').innerHTML = autoBox + '<div class="ai-bubble" style="font-size:11px;">⏱️ AviationStack recibió muchas consultas seguidas. Espera unos segundos y vuelve a tocar "Live". El estado de arriba se calcula por horario mientras tanto.</div>';
+      document.getElementById('live-body').innerHTML = autoBox + '<div class="ai-bubble" style="font-size:11px;">⏱️ '+T('live.err.ratelimit')+'</div>';
       return;
     } else if (aero && aero.error === 'mixed') {
-      document.getElementById('live-body').innerHTML = autoBox + '<div class="ai-bubble" style="font-size:11px;color:var(--red);">⚠️ El plan gratuito de AviationStack usa conexión insegura (http) y el navegador la bloquea en un sitio https. Para rastreo en vivo necesitas el plan de pago de AviationStack (que da https), o abrir la app en http. El estado de arriba se calcula por horario.</div>';
+      document.getElementById('live-body').innerHTML = autoBox + '<div class="ai-bubble" style="font-size:11px;color:var(--red);">⚠️ '+T('live.err.mixed')+'</div>';
       return;
     } else if (aero && aero.error === 'notfound') {
-      document.getElementById('live-body').innerHTML = autoBox + '<div class="ai-bubble" style="font-size:11px;">AviationStack no tiene el vuelo <strong>' + esc(num) + '</strong> con la fecha y ruta exactas de este envío. Por seguridad no se muestra ningún dato que no coincida (evita mostrar un vuelo de otro día). El estado de arriba es la estimación por horario.</div>';
+      document.getElementById('live-body').innerHTML = autoBox + '<div class="ai-bubble" style="font-size:11px;">'+T('live.err.notfound').replace('{num}','<strong>'+esc(num)+'</strong>')+'</div>';
       return;
     } else if (aero && aero.error === 'api') {
-      document.getElementById('live-body').innerHTML = autoBox + '<div class="ai-bubble" style="font-size:11px;">AviationStack devolvió un error al consultar. El estado de arriba se calcula por horario.</div>';
+      document.getElementById('live-body').innerHTML = autoBox + '<div class="ai-bubble" style="font-size:11px;">'+T('live.err.api')+'</div>';
       return;
     }
     // Cualquier otro error (red, HTTP): avisar con claridad — la key SÍ está configurada
     var errCode = (aero && aero.error) ? aero.error : 'desconocido';
     document.getElementById('live-body').innerHTML = autoBox
-      + '<div class="ai-bubble" style="font-size:11px;">No se pudo consultar AviationStack en este momento (error: ' + esc(errCode) + '). '
-      + (errCode === 'network' ? 'Revisa tu conexión a internet e intenta de nuevo.' : 'El servicio puede estar temporalmente saturado o el vuelo no está cubierto para esta fecha. Intenta de nuevo en unos minutos.')
-      + ' El estado de arriba se calcula por horario.</div>';
+      + '<div class="ai-bubble" style="font-size:11px;">'+T('live.err.generic').replace('{code}',esc(errCode))+' '
+      + (errCode === 'network' ? T('live.err.network') : T('live.err.busy'))
+      + ' '+T('live.err.scheduleest')+'</div>';
     return;
   }
 
@@ -3308,26 +3308,26 @@ var _liveMap = null;
 function renderAeroLive(num, m, flightId, autoBox) {
   var f = DB.flights.find(function(x){ return x.id === flightId; });
   if (!m) {
-    document.getElementById('live-body').innerHTML = autoBox + '<div class="ai-bubble" style="font-size:11px;">Sin datos de estado para este vuelo.</div>';
+    document.getElementById('live-body').innerHTML = autoBox + '<div class="ai-bubble" style="font-size:11px;">'+T('live.nodata')+'</div>';
     return;
   }
   // Validación de coincidencia de ruta
   var mismatch = '';
   if (f && f.dest && m.arrAirport && m.arrAirport.toUpperCase() !== f.dest.toUpperCase()) {
     mismatch = '<div style="background:#FEE2E2;color:#991B1B;border:1px solid #FCA5A5;border-radius:8px;padding:9px 11px;margin-bottom:12px;font-size:11px;line-height:1.5;">'
-      + '⚠ El vuelo en vivo aterriza en <strong>' + esc(m.arrAirport) + '</strong>, no en <strong>' + esc(f.dest) + '</strong> (tu destino). Puede ser otro tramo del mismo número.</div>';
+      + '⚠ '+T('live.mismatch').replace('{arr}','<strong>'+esc(m.arrAirport)+'</strong>').replace('{dest}','<strong>'+esc(f.dest)+'</strong>')+'</div>';
   }
 
   // Mapa de estado a color/etiqueta
   var stMap = {
-    'arrived':   { c:'#065F46', bg:'#D1FAE5', t:'✅ ARRIBÓ A DESTINO' },
-    'enroute':   { c:'#1E40AF', bg:'#DBEAFE', t:'✈ EN RUTA (volando)' },
-    'departed':  { c:'#1E40AF', bg:'#DBEAFE', t:'✈ DESPEGÓ' },
-    'expected':  { c:'#92400E', bg:'#FEF3C7', t:'🕐 PROGRAMADO' },
-    'delayed':   { c:'#991B1B', bg:'#FEE2E2', t:'🔴 DEMORADO' },
-    'canceled':  { c:'#991B1B', bg:'#FEE2E2', t:'❌ CANCELADO' },
-    'diverted':  { c:'#991B1B', bg:'#FEE2E2', t:'⚠ DESVIADO' },
-    'unknown':   { c:'#374151', bg:'#F3F4F6', t:'❔ ESTADO DESCONOCIDO' }
+    'arrived':   { c:'#065F46', bg:'#D1FAE5', t:'✅ '+T('live.st.arrived') },
+    'enroute':   { c:'#1E40AF', bg:'#DBEAFE', t:'✈ '+T('live.st.enroute') },
+    'departed':  { c:'#1E40AF', bg:'#DBEAFE', t:'✈ '+T('live.st.departed') },
+    'expected':  { c:'#92400E', bg:'#FEF3C7', t:'🕐 '+T('live.st.expected') },
+    'delayed':   { c:'#991B1B', bg:'#FEE2E2', t:'🔴 '+T('live.st.delayed') },
+    'canceled':  { c:'#991B1B', bg:'#FEE2E2', t:'❌ '+T('live.st.canceled') },
+    'diverted':  { c:'#991B1B', bg:'#FEE2E2', t:'⚠ '+T('live.st.diverted') },
+    'unknown':   { c:'#374151', bg:'#F3F4F6', t:'❔ '+T('live.st.unknown') }
   };
   var key = (m.statusRaw||'unknown').toLowerCase();
   var st = stMap[key] || stMap.unknown;
@@ -3337,11 +3337,11 @@ function renderAeroLive(num, m, flightId, autoBox) {
   // En carga esto casi siempre significa que YA llegó (la aerolínea no actualiza el estado).
   var inferredNote = '';
   if (m.arrivedInferred && !m.arrActual) {
-    st = { c:'#065F46', bg:'#D1FAE5', t:'✅ ARRIBADO (inferido)' };
+    st = { c:'#065F46', bg:'#D1FAE5', t:'✅ '+T('live.st.arrivedinferred') };
     var hrsPast = m.inferredArrTime ? Math.round((Date.now() - new Date(m.inferredArrTime).getTime())/3600000) : null;
     inferredNote = '<div style="background:#ECFDF5;color:#065F46;border:1px solid #6EE7B7;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:11px;line-height:1.5;">'
-      + '<strong>ℹ Cómo se determinó:</strong> el vuelo despegó y su hora de llegada pasó' + (hrsPast?' hace '+hrsPast+'h':'') + ', pero la aerolínea no reportó el aterrizaje (muy común en carga — el despegue se registra, el arribo no). '
-      + 'Se considera arribado. <strong>MAS Customs puede confirmar la liberación.</strong></div>';
+      + '<strong>ℹ '+T('live.inferred.howtitle')+':</strong> '+T('live.inferred.how').replace('{hrs}', hrsPast?T('live.inferred.hoursago').replace('{h}',hrsPast):'')+' '
+      + T('live.inferred.conclusion')+'</div>';
   }
 
   // Dato desactualizado (solo si NO se pudo inferir el arribo, p.ej. sin hora de llegada de referencia)
@@ -3352,14 +3352,14 @@ function renderAeroLive(num, m, flightId, autoBox) {
       var hoursLate = (Date.now() - new Date(refArr).getTime()) / 3600000;
       if (hoursLate > 3) {
         staleWarn = '<div style="background:#FEF3C7;color:#92400E;border:1px solid #F59E0B;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:11px;line-height:1.5;">'
-          + '<strong>⚠ Dato posiblemente desactualizado.</strong> El vuelo debió llegar hace ' + Math.round(hoursLate) + ' horas pero la aerolínea aún no reporta el aterrizaje. '
-          + '<strong>Confirma manualmente con MAS Customs</strong> y marca la llegada en el formulario.</div>';
+          + '<strong>⚠ '+T('live.stale.title')+'.</strong> '+T('live.stale.body').replace('{hrs}',Math.round(hoursLate))+' '
+          + '<strong>'+T('live.stale.confirm')+'</strong></div>';
       }
     }
   }
 
   var realBox = '<div style="background:'+st.bg+';border-radius:8px;padding:14px;margin-bottom:14px;border:1px solid '+st.c+'33;">'
-    + '<div style="font-size:11px;font-weight:700;color:'+st.c+';text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;">Estado REAL (AviationStack)</div>'
+    + '<div style="font-size:11px;font-weight:700;color:'+st.c+';text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;">'+T('live.realstatus')+'</div>'
     + '<div style="font-size:17px;font-weight:800;color:'+st.c+';">'+st.t+'</div>'
     + '</div>';
 
@@ -3368,16 +3368,16 @@ function renderAeroLive(num, m, flightId, autoBox) {
       + '<span style="color:var(--t3);">'+label+'</span><span style="font-weight:600;color:var(--t1);text-align:right;">'+val+'</span></div>';
   }
   var details = '<div style="background:var(--surf);border:1px solid var(--border);border-radius:10px;padding:4px 14px;">'
-    + row('Ruta', esc(m.depAirport||'?') + ' → ' + esc(m.arrAirport||'?'))
-    + row('Salida programada', m.depScheduled ? fmtD(m.depScheduled) : '—')
-    + row('Salida real', m.depActual ? '<strong style="color:var(--green);">'+fmtD(m.depActual)+'</strong>' : '—')
-    + row('Llegada programada', m.arrScheduled ? fmtD(m.arrScheduled) : '—')
-    + row('Llegada estimada', m.arrEstimated ? fmtD(m.arrEstimated) : '—')
-    + row('LLEGADA REAL', m.arrActual ? '<strong style="color:var(--green);font-size:13px;">'+fmtD(m.arrActual)+'</strong>' : (m.arrivedInferred ? '<strong style="color:var(--green);font-size:12px;">~'+fmtD(m.inferredArrTime)+' (inferida)</strong>' : '<span style="color:var(--t3);">Aún no aterriza</span>'))
-    + (m.arrTerminal ? row('Terminal', esc(m.arrTerminal)) : '')
+    + row(T('detail.route'), esc(m.depAirport||'?') + ' → ' + esc(m.arrAirport||'?'))
+    + row(T('live.depscheduled'), m.depScheduled ? fmtD(m.depScheduled) : '—')
+    + row(T('live.depactual'), m.depActual ? '<strong style="color:var(--green);">'+fmtD(m.depActual)+'</strong>' : '—')
+    + row(T('live.arrscheduled'), m.arrScheduled ? fmtD(m.arrScheduled) : '—')
+    + row(T('live.arrestimated'), m.arrEstimated ? fmtD(m.arrEstimated) : '—')
+    + row(T('live.arractual'), m.arrActual ? '<strong style="color:var(--green);font-size:13px;">'+fmtD(m.arrActual)+'</strong>' : (m.arrivedInferred ? '<strong style="color:var(--green);font-size:12px;">~'+fmtD(m.inferredArrTime)+' ('+T('live.inferredtag')+')</strong>' : '<span style="color:var(--t3);">'+T('live.notlandedyet')+'</span>'))
+    + (m.arrTerminal ? row(T('live.terminal'), esc(m.arrTerminal)) : '')
     + '</div>';
 
-  var footer = '<div style="font-size:10px;color:var(--t3);margin-top:10px;text-align:center;">⚡ Dato consultado ' + new Date().toLocaleTimeString('es-EC') + ' · AviationStack</div>';
+  var footer = '<div style="font-size:10px;color:var(--t3);margin-top:10px;text-align:center;">⚡ '+T('live.querytime')+' ' + new Date().toLocaleTimeString(lang==='en'?'en-US':'es-EC') + ' · AviationStack</div>';
 
   document.getElementById('live-body').innerHTML = autoBox + mismatch + inferredNote + staleWarn + realBox + details + footer;
 }
@@ -3390,12 +3390,9 @@ function onPrivacyChange() {
   var box = document.getElementById('privacy-explain');
   if (!box) return;
   var cfgs = {
-    full: { bg:'#FEF3C7', bd:'#F59E0B', tx:'#92400E',
-      html:'<strong>⚠ Se envían a Groq:</strong> números de AWB, <strong>tarifas y costos</strong>, nombres de agencias y consignatarios, nombres de tu equipo, y las notas de calidad/estado (texto libre).<br><br>Tus tarifas negociadas son información comercial sensible. Considera el modo Anónimo si eso te preocupa.' },
-    anon: { bg:'#D1FAE5', bd:'#22A351', tx:'#065F46',
-      html:'<strong>✓ Se ocultan:</strong> AWB (pasa a "Envío 1, 2…"), números de vuelo, nombres de agencias ("Agencia A"), consignatarios ("Consignatario 1"), nombres del equipo ("Usuario 1") y todas las notas de texto libre.<br><br><strong>Se mantienen:</strong> aerolíneas, rutas, cajas, tarifas, estados e incidencias — la IA sigue siendo útil para análisis operativo.' },
-    off:  { bg:'#F3F4F6', bd:'#9CA3AF', tx:'#374151',
-      html:'<strong>✓ No sale ningún dato.</strong> La búsqueda IA y el asistente quedan desactivados.<br><br>Todo lo demás sigue funcionando: extracción de AWB, reportes, gráficos, proyección de tendencia, calendario, correos y alertas. Solo se pierde la interpretación en lenguaje natural.' }
+    full: { bg:'#FEF3C7', bd:'#F59E0B', tx:'#92400E', html:T('privacy.full.html') },
+    anon: { bg:'#D1FAE5', bd:'#22A351', tx:'#065F46', html:T('privacy.anon.html') },
+    off:  { bg:'#F3F4F6', bd:'#9CA3AF', tx:'#374151', html:T('privacy.off.html') }
   };
   var c = cfgs[v] || cfgs.full;
   box.style.background = c.bg; box.style.border = '1px solid ' + c.bd; box.style.color = c.tx;
@@ -3407,15 +3404,15 @@ function showAIPayload() {
   // Usar el nivel seleccionado en pantalla, aunque no se haya guardado aún
   var prev = CFG.aiPrivacy;
   CFG.aiPrivacy = gv('cfg-ai-privacy') || 'full';
-  var payload = CFG.aiPrivacy === 'off' ? '(No se envía nada — la IA está desactivada.)' : dbSummary();
+  var payload = CFG.aiPrivacy === 'off' ? T('privacy.offpayload') : dbSummary();
   CFG.aiPrivacy = prev;
   var w = document.getElementById('payload-modal');
   if (!w) {
     w = document.createElement('div');
     w.id = 'payload-modal';
     w.className = 'modal-bg';
-    w.innerHTML = '<div class="modal" style="max-width:780px;"><div class="modal-h"><span class="modal-t">👁 Datos que se enviarían a Groq</span><button class="modal-x" onclick="document.getElementById(\'payload-modal\').classList.remove(\'open\')">✕</button></div>'
-      + '<div class="modal-b"><div style="font-size:11px;color:var(--t3);margin-bottom:10px;">Este es el texto literal que acompaña a cada consulta de IA. Cambia el nivel de privacidad para ver la diferencia.</div>'
+    w.innerHTML = '<div class="modal" style="max-width:780px;"><div class="modal-h"><span class="modal-t">👁 '+T('privacy.payload.title')+'</span><button class="modal-x" onclick="document.getElementById(\'payload-modal\').classList.remove(\'open\')">✕</button></div>'
+      + '<div class="modal-b"><div style="font-size:11px;color:var(--t3);margin-bottom:10px;">'+T('privacy.payload.intro')+'</div>'
       + '<pre id="payload-txt" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:10px;line-height:1.5;white-space:pre-wrap;word-break:break-word;max-height:50vh;overflow:auto;"></pre></div></div>';
     document.body.appendChild(w);
   }
@@ -3533,7 +3530,7 @@ function updateIntelDateCount(){
   var el = document.getElementById('intel-date-count');
   if (!el) return;
   var n = intelFlights().length, total = DB.flights.length;
-  el.textContent = (_intelFrom||_intelTo) ? (n+' de '+total+' vuelos en el rango elegido') : (total+' vuelos · todo el histórico');
+  el.textContent = (_intelFrom||_intelTo) ? T('intel.datecount.filtered').replace('{n}',n).replace('{total}',total) : T('intel.datecount.all').replace('{total}',total);
 }
 
 // Scorecard: puntúa por AEROLÍNEA, CARGUERA (agencia) o TIPO DE GUÍA combinando precio y confiabilidad
@@ -3547,7 +3544,7 @@ function buildCarrierScorecard(dim, routeFilter) {
   intelFlights().forEach(function(f){
     var rt = (f.origin||'?')+'→'+(f.dest||'?');
     if (routeFilter && routeFilter!=='all' && rt!==routeFilter) return;
-    var a = dim === 'agency' ? (f.agName || 'Sin carguera') : dim === 'commodity' ? (f.commodity || 'Sin definir') : (f.airline || 'Sin aerolínea');
+    var a = dim === 'agency' ? (f.agName || T('scorecard.noagency')) : dim === 'commodity' ? (f.commodity || T('scorecard.nocommodity')) : (f.airline || T('scorecard.noairline'));
     if (!carriers[a]) carriers[a] = { name:a, flights:0, boxes:0, rateSum:0, rateCount:0,
       damaged:0, lost:0, delayed:0, delivered:0, sent:0, reprogged:0, partners:{}, routes:{} };
     var c = carriers[a];
@@ -3644,28 +3641,28 @@ function renderScorecard() {
   if (!box) return;
   var dim = _scDim;
   var list = buildCarrierScorecard(dim, _scRoute);
-  var dimLabel = dim === 'agency' ? 'Carguera' : dim === 'commodity' ? 'Tipo Guía' : 'Aerolínea';
-  var partnerLabel = dim === 'agency' ? 'Aerolíneas que usa' : 'Cargueras que la usan';
+  var dimLabel = dim === 'agency' ? T('scorecard.dim.agency') : dim === 'commodity' ? T('scorecard.dim.commodity') : T('scorecard.dim.airline');
+  var partnerLabel = dim === 'agency' ? T('scorecard.partner.airlines') : T('scorecard.partner.forwarders');
 
   // Pestañas para alternar dimensión
   function tab(d, label) {
     var on = dim === d;
     return '<button onclick="setScoreDim(\''+d+'\')" style="border:1px solid '+(on?'var(--green)':'var(--border)')+';background:'+(on?'var(--green)':'transparent')+';color:'+(on?'#fff':'var(--t2)')+';font-size:11px;font-weight:700;padding:5px 14px;border-radius:20px;cursor:pointer;transition:all .14s;">'+label+'</button>';
   }
-  var tabs = '<div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;">' + tab('airline','✈ Por Aerolínea') + tab('agency','🏢 Por Carguera') + tab('commodity','📦 Por Tipo Guía') + '</div>';
+  var tabs = '<div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;">' + tab('airline','✈ '+T('scorecard.tab.airline')) + tab('agency','🏢 '+T('scorecard.tab.agency')) + tab('commodity','📦 '+T('scorecard.tab.commodity')) + '</div>';
 
   // Filtro de ruta — mismo patrón que "Comparador $/kg real" más abajo en esta pantalla.
   // El precio suele depender del puerto de origen (UIO, MED, BOG...), así que acotar a una
   // ruta deja comparar solo aerolíneas/cargueras que de verdad compiten por el mismo tramo.
   var routes = {};
   DB.flights.forEach(function(f){ if(f.origin&&f.dest) routes[f.origin+'→'+f.dest]=1; });
-  var routeOpts = '<option value="all"'+(_scRoute==='all'?' selected':'')+'>Todas las rutas</option>' + Object.keys(routes).map(function(r){
+  var routeOpts = '<option value="all"'+(_scRoute==='all'?' selected':'')+'>'+T('common.allroutes')+'</option>' + Object.keys(routes).map(function(r){
     return '<option value="'+esc(r)+'"'+(_scRoute===r?' selected':'')+'>'+esc(r)+'</option>';
   }).join('');
   var routeFilterHtml = '<select onchange="setScoreRoute(this.value)" style="font-size:11px;padding:5px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surf);color:var(--t1);margin-bottom:12px;">'+routeOpts+'</select>';
 
   if (!list.length) {
-    box.innerHTML = tabs + routeFilterHtml + '<div class="ai-bubble" style="font-size:12px;">Registra vuelos con '+dimLabel.toLowerCase()+' y tarifa para ver el desempeño comparativo.</div>';
+    box.innerHTML = tabs + routeFilterHtml + '<div class="ai-bubble" style="font-size:12px;">'+T('scorecard.empty').replace('{dim}', dimLabel.toLowerCase())+'</div>';
     return;
   }
   // Aviso: con "Todas las rutas" seleccionado, si ninguna fila comparte ruta con otra, el precio
@@ -3673,8 +3670,8 @@ function renderScorecard() {
   var routeWarning = '';
   if (_scRoute === 'all' && list.length > 1 && !scorecardRoutesShared(list)) {
     routeWarning = '<div style="background:var(--amberbg);color:var(--ambertxt);border-radius:8px;padding:9px 12px;margin-bottom:12px;font-size:11px;line-height:1.5;">'
-      + '⚠️ Estas filas no comparten ninguna ruta entre sí — la "Tarifa prom." puede reflejar el puerto de origen, no cuál es realmente más barata. '
-      + 'Elegí una ruta específica arriba para comparar en igualdad de condiciones, o usá el <a href="#" onclick="event.preventDefault();document.getElementById(\'intel-costcompare\').scrollIntoView({behavior:\'smooth\',block:\'center\'});flashElement(document.getElementById(\'intel-costcompare\'));" style="color:var(--ambertxt);font-weight:700;text-decoration:underline;">Comparador $/kg real</a> de más abajo, que ya filtra por ruta.</div>';
+      + '⚠️ '+T('scorecard.routewarning')+' '
+      + T('scorecard.routewarning.link').replace('{link}', '<a href="#" onclick="event.preventDefault();document.getElementById(\'intel-costcompare\').scrollIntoView({behavior:\'smooth\',block:\'center\'});flashElement(document.getElementById(\'intel-costcompare\'));" style="color:var(--ambertxt);font-weight:700;text-decoration:underline;">'+T('scorecard.costcompare.link')+'</a>') + '</div>';
   }
   function scoreColor(s){ return s>=85?'#22A351':(s>=70?'#F59E0B':'#DC2626'); }
   function scoreBadge(s){
@@ -3682,9 +3679,9 @@ function renderScorecard() {
     return '<span style="display:inline-block;background:'+c+'22;color:'+c+';font-weight:800;font-size:13px;padding:4px 10px;border-radius:20px;min-width:44px;text-align:center;">'+s+'</span>';
   }
   var h = tabs + routeFilterHtml + routeWarning;
-  h += '<div style="font-size:11px;color:var(--t3);margin-bottom:10px;line-height:1.5;">El puntaje combina <strong>precio (40%)</strong>, daños (25%), pérdidas (20%) y demoras (15%). '
-    + (dim==='agency' ? 'Evalúa a tus <strong>cargueras</strong>: quién te consigue mejor precio y menos problemas.' : dim==='commodity' ? 'Compara por <strong>tipo de guía</strong>: útil para ver si LINEA RELEASE realmente tiene menos daños, demoras o reprogramaciones que CONSOL u OWN GUIDE.' : 'Evalúa a las <strong>aerolíneas</strong>: una barata que daña mucha carga puede salir más cara.')
-    + ' <strong>Salida/llegada típica</strong> = promedio de tus vuelos registrados en cada ruta (hora local de salida, hora de llegada en Miami) — no es el horario oficial publicado por la aerolínea, y con pocos vuelos puede no ser representativo todavía.</div>';
+  h += '<div style="font-size:11px;color:var(--t3);margin-bottom:10px;line-height:1.5;">'+T('scorecard.explain.intro')+' '
+    + (dim==='agency' ? T('scorecard.explain.agency') : dim==='commodity' ? T('scorecard.explain.commodity') : T('scorecard.explain.airline'))
+    + ' ' + T('scorecard.explain.schedule') + '</div>';
   // 23-sep-2026: celda de horario — una línea por ruta cuando el carrier opera más de una,
   // para poder comparar la hora de salida/llegada entre rutas dentro de la misma fila (pedido de Marco).
   function scheduleCell(c, key, fmtFn) {
@@ -3695,7 +3692,7 @@ function renderScorecard() {
       return multi ? '<div style="line-height:1.6;"><span style="font-size:9px;color:var(--t3);">'+esc(s.route)+':</span> '+v+'</div>' : v;
     }).join('');
   }
-  h += '<div class="tw" style="border:1px solid var(--border);border-radius:10px;"><table><thead><tr><th>'+dimLabel+'</th><th>Puntaje</th><th>Vuelos</th><th>Cajas</th><th>Tarifa prom.</th><th>% Dañadas</th><th>% Perdidas</th><th>% Demoras</th><th>% Reprog.</th><th>Salida típica</th><th>Llegada típica (MIA)</th><th>Tránsito prom.</th><th>'+partnerLabel+'</th></tr></thead><tbody>';
+  h += '<div class="tw" style="border:1px solid var(--border);border-radius:10px;"><table><thead><tr><th>'+dimLabel+'</th><th>'+T('scorecard.col.score')+'</th><th>'+T('scorecard.col.flights')+'</th><th>'+T('scorecard.col.boxes')+'</th><th>'+T('scorecard.col.avgrate')+'</th><th>'+T('scorecard.col.dmgpct')+'</th><th>'+T('scorecard.col.lostpct')+'</th><th>'+T('scorecard.col.delaypct')+'</th><th>'+T('scorecard.col.reprogpct')+'</th><th>'+T('scorecard.col.etdtypical')+'</th><th>'+T('scorecard.col.etatypical')+'</th><th>'+T('scorecard.col.transit')+'</th><th>'+partnerLabel+'</th></tr></thead><tbody>';
   list.forEach(function(c){
     var partners = Object.keys(c.partners).sort(function(a,b){return c.partners[b]-c.partners[a];})
       .slice(0,3).map(function(p){ return esc(p)+' ('+c.partners[p]+')'; }).join(', ') || '—';
@@ -3703,14 +3700,14 @@ function renderScorecard() {
       + '<td><strong>'+esc(c.name)+'</strong></td>'
       + '<td>'+scoreBadge(c.score)+'</td>'
       + '<td>'+c.flights+'</td>'
-      + '<td>'+c.boxes.toLocaleString('es-EC')+'</td>'
+      + '<td>'+c.boxes.toLocaleString(lang==='en'?'en-US':'es-EC')+'</td>'
       + '<td>'+(c.avgRate>0?'$'+c.avgRate.toFixed(3):'—')+'</td>'
       + '<td style="color:'+(c.dmgPct>1?'var(--red)':'var(--t2)')+';">'+c.dmgPct.toFixed(1)+'%</td>'
       + '<td style="color:'+(c.lostPct>0.5?'var(--red)':'var(--t2)')+';">'+c.lostPct.toFixed(1)+'%</td>'
       + '<td style="color:'+(c.delayPct>10?'var(--red)':'var(--t2)')+';">'+c.delayPct.toFixed(0)+'%</td>'
-      + '<td style="color:'+(c.reprogPct>10?'var(--red)':'var(--t2)')+';" title="Envíos que la carguera reprogramó tras confirmar">'+c.reprogPct.toFixed(0)+'%</td>'
-      + '<td style="font-size:11px;" title="Hora local del puerto de origen">'+scheduleCell(c,'etdTypical',fmtMinutesOfDay)+'</td>'
-      + '<td style="font-size:11px;" title="Hora de Miami">'+scheduleCell(c,'etaTypical',fmtMinutesOfDay)+'</td>'
+      + '<td style="color:'+(c.reprogPct>10?'var(--red)':'var(--t2)')+';" title="'+T('scorecard.reprogpct.title')+'">'+c.reprogPct.toFixed(0)+'%</td>'
+      + '<td style="font-size:11px;" title="'+T('scorecard.etdtypical.title')+'">'+scheduleCell(c,'etdTypical',fmtMinutesOfDay)+'</td>'
+      + '<td style="font-size:11px;" title="'+T('scorecard.etatypical.title')+'">'+scheduleCell(c,'etaTypical',fmtMinutesOfDay)+'</td>'
       + '<td style="font-size:11px;">'+scheduleCell(c,'transitTypical',fmtTransitMinutes)+'</td>'
       + '<td style="font-size:10px;color:var(--t3);">'+partners+'</td>'
       + '</tr>';
@@ -3721,14 +3718,14 @@ function renderScorecard() {
   var cheapest = list.slice().sort(function(a,b){return a.avgRate-b.avgRate;}).filter(function(c){return c.avgRate>0;})[0];
   if (best) {
     h += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">';
-    h += '<div style="flex:1;min-width:170px;background:#D1FAE5;border-radius:8px;padding:10px 12px;"><div style="font-size:10px;color:#065F46;font-weight:700;text-transform:uppercase;">Mejor en conjunto</div><div style="font-size:14px;font-weight:800;color:#065F46;">'+esc(best.name)+' ('+best.score+' pts)</div></div>';
+    h += '<div style="flex:1;min-width:170px;background:#D1FAE5;border-radius:8px;padding:10px 12px;"><div style="font-size:10px;color:#065F46;font-weight:700;text-transform:uppercase;">'+T('scorecard.bestoverall')+'</div><div style="font-size:14px;font-weight:800;color:#065F46;">'+esc(best.name)+' ('+best.score+' '+T('scorecard.pts')+')</div></div>';
     if (cheapest && cheapest.name !== best.name) {
-      h += '<div style="flex:1;min-width:170px;background:var(--lightgreen);border-radius:8px;padding:10px 12px;"><div style="font-size:10px;color:var(--green);font-weight:700;text-transform:uppercase;">Más económica</div><div style="font-size:14px;font-weight:800;color:var(--green);">'+esc(cheapest.name)+' ($'+cheapest.avgRate.toFixed(3)+')</div></div>';
+      h += '<div style="flex:1;min-width:170px;background:var(--lightgreen);border-radius:8px;padding:10px 12px;"><div style="font-size:10px;color:var(--green);font-weight:700;text-transform:uppercase;">'+T('scorecard.cheapest')+'</div><div style="font-size:14px;font-weight:800;color:var(--green);">'+esc(cheapest.name)+' ($'+cheapest.avgRate.toFixed(3)+')</div></div>';
     }
     h += '</div>';
   }
   if (list.length === 1) {
-    h += '<div style="font-size:11px;color:var(--t3);margin-top:10px;text-align:center;">Con una sola '+dimLabel.toLowerCase()+' registrada el puntaje es referencial. Registra más para comparar.</div>';
+    h += '<div style="font-size:11px;color:var(--t3);margin-top:10px;text-align:center;">'+T('scorecard.onlyone').replace('{dim}', dimLabel.toLowerCase())+'</div>';
   }
   box.innerHTML = h;
 }
@@ -3778,30 +3775,30 @@ function renderRouteHistory() {
   if (!box) return;
   var routes = buildRouteHistory();
   if (!routes.length) {
-    box.innerHTML = '<div class="ai-bubble" style="font-size:12px;">Sin vuelos con ruta y tarifa en el rango de fechas elegido.</div>';
+    box.innerHTML = '<div class="ai-bubble" style="font-size:12px;">'+T('routehist.empty')+'</div>';
     return;
   }
   var h = '';
   routes.forEach(function(rt){
     var trendTxt = '', trendColor = 'var(--t3)';
     if (Math.abs(rt.trend) > 0.005) {
-      if (rt.trend > 0) { trendTxt = '▲ subiendo $'+rt.trend.toFixed(3); trendColor = 'var(--red)'; }
-      else { trendTxt = '▼ bajando $'+Math.abs(rt.trend).toFixed(3); trendColor = 'var(--green)'; }
-    } else trendTxt = '≈ estable';
+      if (rt.trend > 0) { trendTxt = '▲ '+T('routehist.trend.up').replace('{amt}', rt.trend.toFixed(3)); trendColor = 'var(--red)'; }
+      else { trendTxt = '▼ '+T('routehist.trend.down').replace('{amt}', Math.abs(rt.trend).toFixed(3)); trendColor = 'var(--green)'; }
+    } else trendTxt = '≈ '+T('routehist.trend.stable');
     h += '<div style="border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:10px;">';
     h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">';
     h += '<div style="font-size:15px;font-weight:800;color:var(--t1);">'+esc(rt.route)+'</div>';
     h += '<div style="font-size:11px;color:'+trendColor+';font-weight:700;">'+trendTxt+'</div>';
     h += '</div>';
     h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;">';
-    h += '<div style="background:#D1FAE5;border-radius:8px;padding:8px 10px;"><div style="font-size:9px;color:#065F46;text-transform:uppercase;font-weight:700;">Tu mejor tarifa</div><div style="font-size:15px;font-weight:800;color:#065F46;">$'+rt.min.toFixed(3)+'</div><div style="font-size:9px;color:#065F46;">'+esc(rt.bestCarrier)+'</div></div>';
-    h += '<div style="background:var(--bg);border-radius:8px;padding:8px 10px;"><div style="font-size:9px;color:var(--t3);text-transform:uppercase;font-weight:700;">Promedio</div><div style="font-size:15px;font-weight:800;color:var(--t1);">$'+rt.avg.toFixed(3)+'</div><div style="font-size:9px;color:var(--t3);">'+rt.count+' vuelos</div></div>';
-    h += '<div style="background:#FEE2E2;border-radius:8px;padding:8px 10px;"><div style="font-size:9px;color:#991B1B;text-transform:uppercase;font-weight:700;">Peor tarifa</div><div style="font-size:15px;font-weight:800;color:#991B1B;">$'+rt.max.toFixed(3)+'</div><div style="font-size:9px;color:#991B1B;">no aceptes esto</div></div>';
+    h += '<div style="background:#D1FAE5;border-radius:8px;padding:8px 10px;"><div style="font-size:9px;color:#065F46;text-transform:uppercase;font-weight:700;">'+T('routehist.bestrate')+'</div><div style="font-size:15px;font-weight:800;color:#065F46;">$'+rt.min.toFixed(3)+'</div><div style="font-size:9px;color:#065F46;">'+esc(rt.bestCarrier)+'</div></div>';
+    h += '<div style="background:var(--bg);border-radius:8px;padding:8px 10px;"><div style="font-size:9px;color:var(--t3);text-transform:uppercase;font-weight:700;">'+T('routehist.average')+'</div><div style="font-size:15px;font-weight:800;color:var(--t1);">$'+rt.avg.toFixed(3)+'</div><div style="font-size:9px;color:var(--t3);">'+T('routehist.flightscount').replace('{n}', rt.count)+'</div></div>';
+    h += '<div style="background:#FEE2E2;border-radius:8px;padding:8px 10px;"><div style="font-size:9px;color:#991B1B;text-transform:uppercase;font-weight:700;">'+T('routehist.worstrate')+'</div><div style="font-size:15px;font-weight:800;color:#991B1B;">$'+rt.max.toFixed(3)+'</div><div style="font-size:9px;color:#991B1B;">'+T('routehist.dontaccept')+'</div></div>';
     h += '</div>';
     // Frase accionable
     var margen = rt.avg - rt.min;
     if (margen > 0.01) {
-      h += '<div style="font-size:11px;color:var(--t2);margin-top:10px;line-height:1.5;background:var(--lightgreen);border-radius:6px;padding:8px 10px;">💡 En <strong>'+esc(rt.route)+'</strong> tu mejor tarifa fue <strong>$'+rt.min.toFixed(3)+'</strong> con '+esc(rt.bestCarrier)+'. Pagas <strong>$'+rt.avg.toFixed(3)+'</strong> en promedio — hay margen de <strong>$'+margen.toFixed(3)+'/kg</strong> para negociar.</div>';
+      h += '<div style="font-size:11px;color:var(--t2);margin-top:10px;line-height:1.5;background:var(--lightgreen);border-radius:6px;padding:8px 10px;">💡 '+T('routehist.tip').replace('{route}','<strong>'+esc(rt.route)+'</strong>').replace('{min}','<strong>$'+rt.min.toFixed(3)+'</strong>').replace('{carrier}',esc(rt.bestCarrier)).replace('{avg}','<strong>$'+rt.avg.toFixed(3)+'</strong>').replace('{margin}','<strong>$'+margen.toFixed(3)+'/kg</strong>')+'</div>';
     }
     h += '</div>';
   });
@@ -3878,7 +3875,7 @@ function renderVolumeCharts(){
   ['boxes','fbe','kg','monthly'].forEach(function(k){ if(_volCharts[k]){ _volCharts[k].destroy(); _volCharts[k]=null; } });
 
   if (!ports.length){
-    if(empty){ empty.style.display='block'; empty.textContent='Registra vuelos con puerto de origen y cajas para ver el volumen.'; }
+    if(empty){ empty.style.display='block'; empty.textContent=T('volchart.empty'); }
     return;
   }
   if(empty) empty.style.display='none';
@@ -3892,7 +3889,7 @@ function renderVolumeCharts(){
     data:{ labels:ports, datasets:[{ data:ports.map(function(p){return byPort[p].boxes;}),
       backgroundColor:ports.map(colorFor), borderRadius:6, barThickness:40 }]},
     options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false},
-      tooltip:{callbacks:{label:function(c){return c.parsed.y.toLocaleString('es-EC')+' cajas';}}}},
+      tooltip:{callbacks:{label:function(c){return c.parsed.y.toLocaleString(lang==='en'?'en-US':'es-EC')+' '+T('common.boxes');}}}},
       scales:{ x:{grid:{display:false},ticks:{font:{size:11},color:txt}}, y:{grid:{color:grid},ticks:{font:{size:10},color:txt}} } }
   });
 
@@ -3901,7 +3898,7 @@ function renderVolumeCharts(){
     data:{ labels:ports, datasets:[{ data:ports.map(function(p){return +byPort[p].fbe.toFixed(1);}),
       backgroundColor:ports.map(colorFor), borderRadius:6, barThickness:40 }]},
     options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false},
-      tooltip:{callbacks:{label:function(c){return c.parsed.y.toLocaleString('es-EC')+' FBE';}}}},
+      tooltip:{callbacks:{label:function(c){return c.parsed.y.toLocaleString(lang==='en'?'en-US':'es-EC')+' FBE';}}}},
       scales:{ x:{grid:{display:false},ticks:{font:{size:11},color:txt}}, y:{grid:{color:grid},ticks:{font:{size:10},color:txt}} } }
   });
 
@@ -3910,7 +3907,7 @@ function renderVolumeCharts(){
     data:{ labels:ports, datasets:[{ data:ports.map(function(p){return Math.round(byPort[p].kg);}),
       backgroundColor:ports.map(colorFor), borderRadius:6, barThickness:40 }]},
     options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false},
-      tooltip:{callbacks:{label:function(c){return c.parsed.y.toLocaleString('es-EC')+' kg';}}}},
+      tooltip:{callbacks:{label:function(c){return c.parsed.y.toLocaleString(lang==='en'?'en-US':'es-EC')+' kg';}}}},
       scales:{ x:{grid:{display:false},ticks:{font:{size:11},color:txt}}, y:{grid:{color:grid},ticks:{font:{size:10},color:txt}} } }
   });
 
@@ -3924,9 +3921,9 @@ function renderVolumeCharts(){
   else if (datesWithETD.length) spanMs = Math.max.apply(null, datesWithETD.map(function(d){return d.getTime();})) - Math.min.apply(null, datesWithETD.map(function(d){return d.getTime();}));
   var spanDays = spanMs !== null ? spanMs / 86400000 : 0;
   var gran = spanDays <= 62 ? 'day' : (spanDays <= 400 ? 'week' : 'month');
-  var granLabel = gran==='day' ? 'día a día' : (gran==='week' ? 'semana a semana' : 'mes a mes');
+  var granLabel = gran==='day' ? T('volchart.gran.day') : (gran==='week' ? T('volchart.gran.week') : T('volchart.gran.month'));
   var subEl = document.getElementById('chart-vol-monthly-sub');
-  if (subEl) subEl.textContent = 'una línea por puerto, ' + granLabel + ' — ve de dónde crece tu carga';
+  if (subEl) subEl.textContent = T('volchart.sub').replace('{gran}', granLabel);
   function bucketKey(d){
     if (gran==='day') return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
     if (gran==='week') {
@@ -3936,7 +3933,7 @@ function renderVolumeCharts(){
     return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
   }
   function bucketLabel(k){
-    var mn = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+    var mn = T('cal.months.short').split('|');
     var parts = k.split('-');
     if (gran==='month') return mn[parseInt(parts[1])-1]+' '+parts[0].slice(2);
     return parts[2]+' '+mn[parseInt(parts[1])-1];
@@ -3962,7 +3959,7 @@ function renderVolumeCharts(){
     data:{ labels:bucketLabels, datasets:datasets },
     options:{ responsive:true, maintainAspectRatio:false,
       plugins:{ legend:{position:'bottom',labels:{font:{size:11},color:txt,boxWidth:10,padding:10}},
-        tooltip:{callbacks:{label:function(c){return c.dataset.label+': '+c.parsed.y.toLocaleString('es-EC')+' cajas';}}} },
+        tooltip:{callbacks:{label:function(c){return c.dataset.label+': '+c.parsed.y.toLocaleString(lang==='en'?'en-US':'es-EC')+' '+T('common.boxes');}}} },
       scales:{ x:{grid:{display:false},ticks:{font:{size:10},color:txt,maxRotation:0,autoSkip:true}},
                y:{grid:{color:grid},ticks:{font:{size:10},color:txt},beginAtZero:true} } }
   });
@@ -3977,7 +3974,7 @@ function buildVolFactor() {
     var g = parseFloat(f.weight)||0;        // peso bruto
     var c = parseFloat(f.cweight)||0;       // peso facturable
     if (g<=0 || c<=0) return;
-    var a = f.agName || 'Sin carguera';
+    var a = f.agName || T('scorecard.noagency');
     if (!byAgency[a]) byAgency[a] = { name:a, factors:[], gross:0, charge:0, n:0 };
     byAgency[a].factors.push(c/g);
     byAgency[a].gross += g;
@@ -4003,19 +4000,19 @@ function renderVolFactor() {
   if (!box) return;
   var list = buildVolFactor();
   if (!list.length) {
-    box.innerHTML = '<div class="ai-bubble" style="font-size:12px;">Registra vuelos con peso bruto y peso facturable para ver el factor volumétrico de cada carguera.</div>';
+    box.innerHTML = '<div class="ai-bubble" style="font-size:12px;">'+T('volfactor.empty')+'</div>';
     return;
   }
-  var h = '<div style="font-size:11px;color:var(--t3);margin-bottom:10px;line-height:1.5;">El factor volumétrico es cuánto <strong>infla cada carguera el peso</strong> que te cobra (facturable ÷ bruto). Es <strong>negociable</strong> y no depende de la temporada. Menor = mejor para ti.</div>';
-  h += '<div class="tw" style="border:1px solid var(--border);border-radius:10px;"><table><thead><tr><th>Carguera</th><th>Factor</th><th>Vuelos</th><th>Rango</th><th>Estabilidad</th></tr></thead><tbody>';
+  var h = '<div style="font-size:11px;color:var(--t3);margin-bottom:10px;line-height:1.5;">'+T('volfactor.explain')+'</div>';
+  h += '<div class="tw" style="border:1px solid var(--border);border-radius:10px;"><table><thead><tr><th>'+T('scorecard.dim.agency')+'</th><th>'+T('volfactor.col.factor')+'</th><th>'+T('scorecard.col.flights')+'</th><th>'+T('volfactor.col.range')+'</th><th>'+T('volfactor.col.stability')+'</th></tr></thead><tbody>';
   var best = list[0];
   list.forEach(function(o){
     var pct = ((o.factorW-1)*100).toFixed(1);
     var color = o.factorW<=1.16?'#22A351':(o.factorW<=1.22?'#F59E0B':'#DC2626');
-    var estable = o.stdev<0.02 ? 'Fija (factor fijo)' : (o.stdev<0.05?'Poco variable':'Variable (mide por caja)');
+    var estable = o.stdev<0.02 ? T('volfactor.stability.fixed') : (o.stdev<0.05?T('volfactor.stability.lowvar'):T('volfactor.stability.variable'));
     h += '<tr>'
       + '<td><strong>'+esc(o.name)+'</strong></td>'
-      + '<td><span style="font-weight:800;color:'+color+';font-size:14px;">'+o.factorW.toFixed(3)+'</span><br><span style="font-size:9px;color:var(--t3);">+'+pct+'% peso</span></td>'
+      + '<td><span style="font-weight:800;color:'+color+';font-size:14px;">'+o.factorW.toFixed(3)+'</span><br><span style="font-size:9px;color:var(--t3);">+'+pct+'% '+T('volfactor.weight')+'</span></td>'
       + '<td>'+o.n+'</td>'
       + '<td style="font-size:11px;">'+o.minF.toFixed(2)+' – '+o.maxF.toFixed(2)+'</td>'
       + '<td style="font-size:10px;color:var(--t3);">'+estable+'</td>'
@@ -4027,8 +4024,8 @@ function renderVolFactor() {
     var worst = list[list.length-1];
     var diff = ((worst.factorW/best.factorW)-1)*100;
     h += '<div style="background:var(--lightgreen);border-radius:8px;padding:10px 12px;margin-top:12px;font-size:11px;line-height:1.5;">'
-      + '💡 <strong>'+esc(best.name)+'</strong> infla el peso '+diff.toFixed(1)+'% menos que <strong>'+esc(worst.name)+'</strong>. '
-      + 'Sobre la misma carga física, cada envío con '+esc(worst.name)+' te factura kilos que no existen. <strong>Esto es negociable: pide su divisor volumétrico.</strong></div>';
+      + '💡 ' + T('volfactor.tip').replace('{best}','<strong>'+esc(best.name)+'</strong>').replace('{diff}',diff.toFixed(1)).replace('{worst}','<strong>'+esc(worst.name)+'</strong>')
+      + ' ' + T('volfactor.tip2').replace('{worst}',esc(worst.name)) + '</div>';
   }
   box.innerHTML = h;
 }
@@ -4044,7 +4041,7 @@ function buildCostCompare(routeFilter) {
     var g = parseFloat(f.weight)||0;
     var total = parseFloat(f.totalpaid)||0;
     if (g<=0 || total<=0) return;
-    var a = f.agName || 'Sin carguera';
+    var a = f.agName || T('scorecard.noagency');
     if (!byAgency[a]) byAgency[a] = { name:a, gross:0, total:0, charge:0, n:0 };
     byAgency[a].gross += g;
     byAgency[a].charge += parseFloat(f.cweight)||0;
@@ -4065,7 +4062,7 @@ function renderCostCompare() {
   // Rutas disponibles
   var routes = {};
   DB.flights.forEach(function(f){ if(f.origin&&f.dest) routes[f.origin+'→'+f.dest]=1; });
-  var routeOpts = '<option value="all">Todas las rutas</option>' + Object.keys(routes).map(function(r){
+  var routeOpts = '<option value="all">'+T('common.allroutes')+'</option>' + Object.keys(routes).map(function(r){
     return '<option value="'+esc(r)+'"'+(_ccRoute===r?' selected':'')+'>'+esc(r)+'</option>';
   }).join('');
   var h = '<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">'
@@ -4073,11 +4070,11 @@ function renderCostCompare() {
     + '</div>';
   var list = buildCostCompare(_ccRoute);
   if (!list.length) {
-    box.innerHTML = h + '<div class="ai-bubble" style="font-size:12px;">Sin datos para ese filtro. Registra vuelos con peso bruto y total pagado.</div>';
+    box.innerHTML = h + '<div class="ai-bubble" style="font-size:12px;">'+T('costcmp.empty')+'</div>';
     return;
   }
-  h += '<div style="font-size:11px;color:var(--t3);margin-bottom:8px;line-height:1.5;">Compara en <strong>$/kg real</strong> (total ÷ peso bruto) entre cargueras. Filtra por ruta para no mezclar puertos con tarifas distintas.</div>';
-  h += '<div class="tw" style="border:1px solid var(--border);border-radius:10px;"><table><thead><tr><th>Carguera</th><th>$/kg real</th><th>$/kg facturable</th><th>Vuelos</th></tr></thead><tbody>';
+  h += '<div style="font-size:11px;color:var(--t3);margin-bottom:8px;line-height:1.5;">'+T('costcmp.explain')+'</div>';
+  h += '<div class="tw" style="border:1px solid var(--border);border-radius:10px;"><table><thead><tr><th>'+T('scorecard.dim.agency')+'</th><th>'+T('costcmp.col.perkgreal')+'</th><th>'+T('costcmp.col.perkgcharge')+'</th><th>'+T('scorecard.col.flights')+'</th></tr></thead><tbody>';
   var best = list[0];
   list.forEach(function(o){
     var isBest = o.name===best.name && list.length>1;
@@ -4092,7 +4089,7 @@ function renderCostCompare() {
   if (list.length>1) {
     var worst = list[list.length-1];
     var pct = ((worst.perKgReal/best.perKgReal)-1)*100;
-    h += '<div style="font-size:11px;color:var(--t2);margin-top:10px;line-height:1.5;">Con este filtro, <strong>'+esc(best.name)+'</strong> es '+pct.toFixed(1)+'% más barata por kg real que '+esc(worst.name)+'.</div>';
+    h += '<div style="font-size:11px;color:var(--t2);margin-top:10px;line-height:1.5;">'+T('costcmp.tip').replace('{best}','<strong>'+esc(best.name)+'</strong>').replace('{pct}',pct.toFixed(1)).replace('{worst}',esc(worst.name))+'</div>';
   }
   box.innerHTML = h;
 }
@@ -4108,18 +4105,18 @@ function renderSimulator() {
   if (!box) return;
   var routes = {};
   DB.flights.forEach(function(f){ if(f.origin&&f.dest) routes[f.origin+'→'+f.dest]=1; });
-  var routeOpts = '<option value="all"'+(_simRoute==='all'?' selected':'')+'>Todas las rutas</option>' + Object.keys(routes).map(function(r){
+  var routeOpts = '<option value="all"'+(_simRoute==='all'?' selected':'')+'>'+T('common.allroutes')+'</option>' + Object.keys(routes).map(function(r){
     return '<option value="'+esc(r)+'"'+(_simRoute===r?' selected':'')+'>'+esc(r)+'</option>';
   }).join('');
   var list = buildCostCompare(_simRoute);
   if (list.length<1) {
-    box.innerHTML = '<div style="margin-bottom:10px;"><select onchange="setSimRoute(this.value)" style="font-size:12px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surf);color:var(--t1);">'+routeOpts+'</select></div><div class="ai-bubble" style="font-size:12px;">Sin datos para esa ruta. Registra vuelos con peso bruto y total pagado.</div>';
+    box.innerHTML = '<div style="margin-bottom:10px;"><select onchange="setSimRoute(this.value)" style="font-size:12px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surf);color:var(--t1);">'+routeOpts+'</select></div><div class="ai-bubble" style="font-size:12px;">'+T('sim.empty')+'</div>';
     return;
   }
-  var h = '<div style="font-size:11px;color:var(--t3);margin-bottom:10px;line-height:1.5;">Escribe un volumen de carga y compara cuánto costaría con cada carguera (según su $/kg real histórico). Filtra por ruta — las tarifas cambian de puerto a puerto.</div>';
+  var h = '<div style="font-size:11px;color:var(--t3);margin-bottom:10px;line-height:1.5;">'+T('sim.explain')+'</div>';
   h += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;">'
     + '<select onchange="setSimRoute(this.value)" style="flex:1;min-width:140px;font-size:12px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surf);color:var(--t1);">'+routeOpts+'</select>'
-    + '<div style="flex:1;min-width:120px;"><label style="font-size:10px;color:var(--t3);display:block;margin-bottom:3px;">Peso bruto (kg)</label><input id="sim-kg" type="number" value="10000" oninput="runSimulator()" style="width:100%;font-size:13px;padding:7px 9px;border:1px solid var(--border);border-radius:6px;background:var(--surf);color:var(--t1);"></div>'
+    + '<div style="flex:1;min-width:120px;"><label style="font-size:10px;color:var(--t3);display:block;margin-bottom:3px;">'+T('sim.grossweight')+'</label><input id="sim-kg" type="number" value="10000" oninput="runSimulator()" style="width:100%;font-size:13px;padding:7px 9px;border:1px solid var(--border);border-radius:6px;background:var(--surf);color:var(--t1);"></div>'
     + '</div>';
   h += '<div id="sim-result"></div>';
   box.innerHTML = h;
@@ -4135,21 +4132,22 @@ function runSimulator() {
   var costs = list.map(function(o){ return { name:o.name, cost:kg*o.perKgReal, rate:o.perKgReal }; })
     .sort(function(a,b){return a.cost-b.cost;});
   var best = costs[0], worst = costs[costs.length-1];
-  var h = '<div class="tw" style="border:1px solid var(--border);border-radius:10px;"><table><thead><tr><th>Carguera</th><th>$/kg</th><th>Costo estimado</th><th>vs. mejor</th></tr></thead><tbody>';
+  var cLocale = lang==='en'?'en-US':'es-EC';
+  var h = '<div class="tw" style="border:1px solid var(--border);border-radius:10px;"><table><thead><tr><th>'+T('scorecard.dim.agency')+'</th><th>$/kg</th><th>'+T('sim.col.estcost')+'</th><th>'+T('sim.col.vsbest')+'</th></tr></thead><tbody>';
   costs.forEach(function(c){
     var extra = c.cost - best.cost;
     h += '<tr'+(c.name===best.name?' style="background:var(--lightgreen);"':'')+'>'
       + '<td><strong>'+esc(c.name)+'</strong>'+(c.name===best.name?' 🏆':'')+'</td>'
       + '<td>$'+c.rate.toFixed(3)+'</td>'
-      + '<td style="font-weight:700;">$'+c.cost.toLocaleString('es-EC',{maximumFractionDigits:0})+'</td>'
-      + '<td>'+(extra>0?'<span style="color:var(--red);">+$'+extra.toLocaleString('es-EC',{maximumFractionDigits:0})+'</span>':'—')+'</td>'
+      + '<td style="font-weight:700;">$'+c.cost.toLocaleString(cLocale,{maximumFractionDigits:0})+'</td>'
+      + '<td>'+(extra>0?'<span style="color:var(--red);">+$'+extra.toLocaleString(cLocale,{maximumFractionDigits:0})+'</span>':'—')+'</td>'
       + '</tr>';
   });
   h += '</tbody></table></div>';
   if (costs.length>1) {
     var save = worst.cost - best.cost;
     h += '<div style="background:#D1FAE5;border-radius:8px;padding:10px 12px;margin-top:10px;font-size:12px;color:#065F46;line-height:1.5;">'
-      + '💰 Eligiendo <strong>'+esc(best.name)+'</strong> sobre '+esc(worst.name)+', ahorras <strong>$'+save.toLocaleString('es-EC',{maximumFractionDigits:0})+'</strong> en '+kg.toLocaleString('es-EC')+' kg.</div>';
+      + '💰 ' + T('sim.savetip').replace('{best}','<strong>'+esc(best.name)+'</strong>').replace('{worst}',esc(worst.name)).replace('{save}','<strong>$'+save.toLocaleString(cLocale,{maximumFractionDigits:0})+'</strong>').replace('{kg}',kg.toLocaleString(cLocale)) + '</div>';
   }
   out.innerHTML = h;
 }
@@ -4173,21 +4171,21 @@ function renderSeasonsConfig() {
   if (!box) return;
   var seasons = CFG.highSeasons || [];
   if (!seasons.length) {
-    box.innerHTML = '<div style="font-size:11px;color:var(--t3);padding:6px 0;">Sin temporadas definidas. Agrega al menos una.</div>';
+    box.innerHTML = '<div style="font-size:11px;color:var(--t3);padding:6px 0;">'+T('seasons.empty')+'</div>';
     return;
   }
   box.innerHTML = seasons.map(function(s,i){
     return '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">'
-      + '<input value="'+esc(s.label||'')+'" onchange="updateSeason('+i+',\'label\',this.value)" placeholder="Nombre" style="flex:1;min-width:100px;font-size:11px;padding:5px 7px;border:1px solid var(--border);border-radius:5px;background:var(--surf);color:var(--t1);">'
-      + '<input type="date" value="'+mmddToStr(s.from)+'" onchange="updateSeason('+i+',\'from\',this.value)" style="font-size:11px;padding:5px 7px;border:1px solid var(--border);border-radius:5px;background:var(--surf);color:var(--t1);" title="Desde (día/mes)">'
-      + '<input type="date" value="'+mmddToStr(s.to)+'" onchange="updateSeason('+i+',\'to\',this.value)" style="font-size:11px;padding:5px 7px;border:1px solid var(--border);border-radius:5px;background:var(--surf);color:var(--t1);" title="Hasta (día/mes)">'
+      + '<input value="'+esc(s.label||'')+'" onchange="updateSeason('+i+',\'label\',this.value)" placeholder="'+T('seasons.name.ph')+'" style="flex:1;min-width:100px;font-size:11px;padding:5px 7px;border:1px solid var(--border);border-radius:5px;background:var(--surf);color:var(--t1);">'
+      + '<input type="date" value="'+mmddToStr(s.from)+'" onchange="updateSeason('+i+',\'from\',this.value)" style="font-size:11px;padding:5px 7px;border:1px solid var(--border);border-radius:5px;background:var(--surf);color:var(--t1);" title="'+T('seasons.from.title')+'">'
+      + '<input type="date" value="'+mmddToStr(s.to)+'" onchange="updateSeason('+i+',\'to\',this.value)" style="font-size:11px;padding:5px 7px;border:1px solid var(--border);border-radius:5px;background:var(--surf);color:var(--t1);" title="'+T('seasons.to.title')+'">'
       + '<button class="btn xs" onclick="removeSeason('+i+')" style="color:var(--red);">✕</button>'
       + '</div>';
-  }).join('') + '<div style="font-size:9px;color:var(--t3);margin-top:2px;">El año no importa, solo el día y mes. Se aplica todos los años.</div>';
+  }).join('') + '<div style="font-size:9px;color:var(--t3);margin-top:2px;">'+T('seasons.note')+'</div>';
 }
 function addSeasonRow(){
   if (!CFG.highSeasons) CFG.highSeasons = [];
-  CFG.highSeasons.push({from:101,to:131,label:'Nueva temporada'});
+  CFG.highSeasons.push({from:101,to:131,label:T('seasons.newlabel')});
   renderSeasonsConfig();
 }
 function removeSeason(i){
@@ -4216,15 +4214,15 @@ function tempDetailRows(f){
   }
   var S2 = function(t){ return '<div style="grid-column:1/-1;font-size:11px;font-weight:800;color:var(--green);text-transform:uppercase;letter-spacing:.05em;margin:8px 0 2px;">'+t+'</div>'; };
   var R2 = function(l,v){ return '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px;"><span style="color:var(--t3);">'+l+'</span><span style="text-align:right;color:var(--t1);">'+v+'</span></div>'; };
-  return S2('❄️ Cadena de frío')
-    + R2('Temp. en origen', fmtTemp(f.tempOrig, f.tempOrigUnit||'C'))
-    + R2('Temp. en Miami (llegada)', fmtTemp(f.tempMia, f.tempMiaUnit||'F'))
-    + R2('Rango seguro', min+'–'+max+'°C')
-    + (f.tempNotes ? R2('Observaciones', esc(f.tempNotes)) : '')
+  return S2('❄️ '+T('detail.coldchain'))
+    + R2(T('detail.temp.origin'), fmtTemp(f.tempOrig, f.tempOrigUnit||'C'))
+    + R2(T('detail.temp.miami'), fmtTemp(f.tempMia, f.tempMiaUnit||'F'))
+    + R2(T('detail.temp.saferange'), min+'–'+max+'°C')
+    + (f.tempNotes ? R2(T('detail.temp.notes'), esc(f.tempNotes)) : '')
     + (tempViolations(f).length
-        ? R2('Alerta', f.tempAck
-            ? '<span style="color:var(--green);font-weight:700;">✓ Atendida'+(f.tempAckAt?' ('+fmtD(f.tempAckAt)+')':'')+'</span>'
-            : '<span style="color:var(--red);font-weight:700;">⚠ Pendiente de atender</span>')
+        ? R2(T('detail.temp.alert'), f.tempAck
+            ? '<span style="color:var(--green);font-weight:700;">✓ '+T('detail.temp.attended')+(f.tempAckAt?' ('+fmtD(f.tempAckAt)+')':'')+'</span>'
+            : '<span style="color:var(--red);font-weight:700;">⚠ '+T('detail.temp.pending')+'</span>')
         : '');
 }
 
@@ -4234,7 +4232,7 @@ function auditNote(f, user, text){
   DB.audit.unshift({
     id: 'aud_' + Date.now() + '_' + Math.random().toString(36).slice(2,7),
     at: new Date().toISOString(),
-    user: user || 'Sistema',
+    user: user || T('common.system'),
     flightId: f.id, awb: f.awb || '', num: f.num || '',
     action: 'update',
     changes: [{ field:'—', from:'—', to:text }]
@@ -4517,13 +4515,17 @@ function etaCell(f) {
   return '<span style="font-size:11px;display:inline-flex;align-items:center;gap:5px;" title="'+tip+'"><span style="width:8px;height:8px;border-radius:50%;background:'+dot+';flex-shrink:0;"></span>'+etaTxt+'</span>';
 }
 
-function fmtD(d) { if(!d)return'—'; try{return new Date(d).toLocaleString('es-EC',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});}catch(e){return d;} }
-function nowStr() { return new Date().toLocaleString('es-EC',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}); }
-function setSyncStatus(status, text) {
+function fmtD(d) { if(!d)return'—'; try{return new Date(d).toLocaleString(lang==='en'?'en-US':'es-EC',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});}catch(e){return d;} }
+function nowStr() { return new Date().toLocaleString(lang==='en'?'en-US':'es-EC',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}); }
+var _lastSyncStatusFn = null;
+function setSyncStatus(status, text, regen) {
   var dot = document.getElementById('sync-dot');
   var txt = document.getElementById('sync-txt');
   dot.className = 'sync-dot ' + status;
   txt.textContent = text;
+  // Recordamos cómo regenerar este texto (en el idioma actual) para poder refrescarlo
+  // si el usuario cambia de idioma mientras este estado sigue visible (ver setLang()).
+  if (regen) _lastSyncStatusFn = regen;
 }
 
 // ══ AIRLINE AUTOFILL ══
@@ -4532,7 +4534,7 @@ var _pendingAl = null;
 function onFlightNum(v) {
   var tip = document.getElementById('tip-airline');
   var al = AIRLINES[v.toUpperCase().replace(/[^A-Z]/g,'').slice(0,2)];
-  if (al && v.length >= 3) { _pendingAl = al; document.getElementById('tip-airline-txt').textContent = 'IA: Aerolínea encontrada — '+al+'. Toca para rellenar.'; tip.style.display='flex'; }
+  if (al && v.length >= 3) { _pendingAl = al; document.getElementById('tip-airline-txt').textContent = T('airlinetip.found').replace('{al}',al); tip.style.display='flex'; }
   else { tip.style.display='none'; _pendingAl=null; }
 }
 function applyAirline() { if(_pendingAl) sv('f-airline',_pendingAl); document.getElementById('tip-airline').style.display='none'; }
@@ -4616,19 +4618,19 @@ function onClaimChange() {
     var sent = parseInt(gv('f-bsent'))||0;
     if (totalPaid > 0 && sent > 0) {
       var perBox = totalPaid / sent;
-      msgs.push('Sugerencia: ' + affected + ' cajas afectadas × $' + perBox.toFixed(2) + '/caja ≈ $' + (perBox*affected).toFixed(2) + ' a reclamar.');
+      msgs.push(T('claimtip.suggestion').replace('{n}',affected).replace('{perbox}',perBox.toFixed(2)).replace('{total}',(perBox*affected).toFixed(2)));
     } else {
-      msgs.push(affected + ' cajas afectadas — registra el monto a reclamar a la aerolínea.');
+      msgs.push(T('claimtip.affected').replace('{n}',affected));
     }
   }
-  if (status === 'paid' && recovered > 0) msgs.push('✓ Recuperado $' + recovered.toFixed(2) + '.');
-  else if (amount > 0 && recovered > 0 && recovered < amount) msgs.push('Recuperación parcial: $' + recovered.toFixed(2) + ' de $' + amount.toFixed(2) + ' (falta $' + (amount-recovered).toFixed(2) + ').');
+  if (status === 'paid' && recovered > 0) msgs.push('✓ '+T('claimtip.recovered').replace('{amt}',recovered.toFixed(2)));
+  else if (amount > 0 && recovered > 0 && recovered < amount) msgs.push(T('claimtip.partialrecovery').replace('{rec}',recovered.toFixed(2)).replace('{amt}',amount.toFixed(2)).replace('{missing}',(amount-recovered).toFixed(2)));
   // Alerta de fecha límite
   var deadline = gv('f-claim-deadline');
   if (deadline && status!=='paid' && status!=='rejected') {
     var days = Math.ceil((new Date(deadline) - new Date()) / 86400000);
-    if (days < 0) msgs.push('⚠ La fecha límite del reclamo YA VENCIÓ.');
-    else if (days <= 7) msgs.push('⚠ Quedan ' + days + ' días para el límite del reclamo.');
+    if (days < 0) msgs.push('⚠ '+T('claimtip.overdue'));
+    else if (days <= 7) msgs.push('⚠ '+T('claimtip.daysleft').replace('{n}',days));
   }
   if (msgs.length) { txt.textContent = msgs.join(' '); tip.style.display = 'flex'; }
   else tip.style.display = 'none';
@@ -4937,7 +4939,7 @@ function logAudit(oldF, newF, user, action) {
   DB.audit.unshift({
     id: 'aud_' + Date.now() + '_' + Math.random().toString(36).slice(2,7),
     at: new Date().toISOString(),
-    user: user || 'Sistema',
+    user: user || T('common.system'),
     flightId: newF ? newF.id : (oldF ? oldF.id : ''),
     awb: (newF && newF.awb) || (oldF && oldF.awb) || '',
     num: (newF && newF.num) || (oldF && oldF.num) || '',
@@ -4975,7 +4977,7 @@ function renderAudit(){
       return '<strong>'+auditLabel(c.field)+':</strong> '+esc(c.from)+' → <span style="color:var(--green);">'+esc(c.to)+'</span>';
     }).join('<br>');
     var tr = document.createElement('tr');
-    tr.innerHTML = '<td style="font-size:11px;white-space:nowrap;">'+new Date(a.at).toLocaleString('es-EC')+'</td>'
+    tr.innerHTML = '<td style="font-size:11px;white-space:nowrap;">'+new Date(a.at).toLocaleString(lang==='en'?'en-US':'es-EC')+'</td>'
       + '<td><strong style="color:var(--green);">'+esc(a.user)+'</strong></td>'
       + '<td><span style="font-family:var(--mono);font-size:11px;">'+esc(a.awb||a.num||'—')+'</span></td>'
       + '<td><span style="font-size:11px;font-weight:700;color:'+(actColor[a.action]||'var(--t2)')+';">'+(actLabelKey[a.action]?T(actLabelKey[a.action]):a.action)+'</span></td>'
@@ -5081,7 +5083,7 @@ function renderCalendar(){
   var boxesM = Object.keys(byDay).reduce(function(s,k){
     return s + byDay[k].reduce(function(t,f){return t+(parseInt(f.bsent)||0);},0);
   },0);
-  h += '<div style="text-align:center;margin-top:6px;font-size:10px;color:var(--t3);">'+totalM+' '+T('cal.shipments')+' · '+boxesM.toLocaleString('es-EC')+' '+T('cal.boxes')+' '+T('common.in')+' '+MESES[_calMonth]+'</div>';
+  h += '<div style="text-align:center;margin-top:6px;font-size:10px;color:var(--t3);">'+totalM+' '+T('cal.shipments')+' · '+boxesM.toLocaleString(lang==='en'?'en-US':'es-EC')+' '+T('cal.boxes')+' '+T('common.in')+' '+MESES[_calMonth]+'</div>';
   box.innerHTML = h;
 }
 
@@ -5138,10 +5140,11 @@ function buildReport(from, to) {
 }
 
 function reportPeriodTxt(r) {
-  if (r.since && r.until) return 'del '+r.since.toLocaleDateString('es-EC')+' al '+r.until.toLocaleDateString('es-EC');
-  if (r.since) return 'desde '+r.since.toLocaleDateString('es-EC');
-  if (r.until) return 'hasta '+r.until.toLocaleDateString('es-EC');
-  return 'todo el histórico';
+  var rLocale = lang==='en'?'en-US':'es-EC';
+  if (r.since && r.until) return T('rep.period.range').replace('{from}',r.since.toLocaleDateString(rLocale)).replace('{to}',r.until.toLocaleDateString(rLocale));
+  if (r.since) return T('rep.period.since').replace('{from}',r.since.toLocaleDateString(rLocale));
+  if (r.until) return T('rep.period.until').replace('{to}',r.until.toLocaleDateString(rLocale));
+  return T('rep.period.all');
 }
 function renderReport(from, to) {
   var r = buildReport(from, to);
@@ -5149,7 +5152,7 @@ function renderReport(from, to) {
   if (!body) return;
   var periodTxt = reportPeriodTxt(r);
   if (r.count === 0) {
-    body.innerHTML = '<div class="ai-bubble" style="font-size:12px;">No hay envíos registrados en el período elegido ('+periodTxt+'). Registra vuelos con fecha ETD dentro del rango, o ajusta las fechas de arriba.</div>';
+    body.innerHTML = '<div class="ai-bubble" style="font-size:12px;">'+T('rep.noshipments').replace('{period}',periodTxt)+'</div>';
     return;
   }
   function card(label, value, sub, color) {
@@ -5167,52 +5170,53 @@ function renderReport(from, to) {
     return '<div data-sec="'+key+'" style="margin-bottom:16px;">'+titleHtml+bodyHtml+'</div>';
   }
 
+  var repLocale = lang==='en'?'en-US':'es-EC';
   var blocks = {};
   blocks['rep-summary'] = secWrap('rep-summary', null,
-    '<div style="font-size:12px;color:var(--t2);margin-bottom:12px;">Período: <strong>'+periodTxt+'</strong> · Generado '+new Date().toLocaleString('es-EC')+'</div>'
+    '<div style="font-size:12px;color:var(--t2);margin-bottom:12px;">'+T('rep.period.label')+': <strong>'+periodTxt+'</strong> · '+T('rep.generated')+' '+new Date().toLocaleString(repLocale)+'</div>'
     + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;">'
-    + card('AWBs / Envíos', r.count, r.count+' guías')
-    + card('Cajas enviadas', r.sent.toLocaleString('es-EC'), r.conf.toLocaleString('es-EC')+' confirmadas')
-    + card('Total FBE', r.fbe.toFixed(2), 'cajas equivalentes')
-    + card('Tasa confirmación', r.confRate.toFixed(1)+'%', null, r.confRate>=99?'var(--green)':'#B45309')
-    + card('Costo total', fmt$(r.cost), 'AWB pagados')
-    + card('Tarifa promedio', '$'+r.avgRate.toFixed(3), 'por kg')
+    + card(T('rep.card.awbs'), r.count, T('rep.card.awbs.sub').replace('{n}',r.count))
+    + card(T('rep.card.boxessent'), r.sent.toLocaleString(repLocale), T('rep.card.boxessent.sub').replace('{n}',r.conf.toLocaleString(repLocale)))
+    + card(T('rep.card.totalfbe'), r.fbe.toFixed(2), T('rep.card.totalfbe.sub'))
+    + card(T('rep.card.confrate'), r.confRate.toFixed(1)+'%', null, r.confRate>=99?'var(--green)':'#B45309')
+    + card(T('rep.card.totalcost'), fmt$(r.cost), T('rep.card.totalcost.sub'))
+    + card(T('rep.card.avgrate'), '$'+r.avgRate.toFixed(3), T('rep.card.avgrate.sub'))
     + '</div>');
 
-  blocks['rep-incidents'] = secWrap('rep-incidents', 'Incidencias',
+  blocks['rep-incidents'] = secWrap('rep-incidents', T('rep.sec.incidents'),
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;">'
-    + card('Dañadas', r.damaged, null, r.damaged>0?'var(--red)':'var(--t1)')
-    + card('Perdidas', r.lost, 'por aerolínea', r.lost>0?'var(--red)':'var(--t1)')
-    + card('Hold USDA', r.usda, r.usdaFreed+' liberadas', r.usda>0?'#B45309':'var(--t1)')
-    + card('Demorados', r.byStatus.delayed||0, 'vuelos', (r.byStatus.delayed>0)?'var(--red)':'var(--t1)')
+    + card(T('rep.card.damaged'), r.damaged, null, r.damaged>0?'var(--red)':'var(--t1)')
+    + card(T('rep.card.lost'), r.lost, T('rep.card.lost.sub'), r.lost>0?'var(--red)':'var(--t1)')
+    + card(T('rep.card.usdahold'), r.usda, T('rep.card.usdahold.sub').replace('{n}',r.usdaFreed), r.usda>0?'#B45309':'var(--t1)')
+    + card(T('rep.card.delayed'), r.byStatus.delayed||0, T('scorecard.col.flights').toLowerCase(), (r.byStatus.delayed>0)?'var(--red)':'var(--t1)')
     + '</div>');
 
   var hasClaims = r.claimAmount > 0 || r.openClaims > 0;
   if (hasClaims) {
-    blocks['rep-claims'] = secWrap('rep-claims', 'Reclamos a aerolíneas',
+    blocks['rep-claims'] = secWrap('rep-claims', T('rep.sec.claims'),
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;">'
-      + card('Reclamado', fmt$(r.claimAmount), null, '#B45309')
-      + card('Recuperado', fmt$(r.claimRecovered), null, 'var(--green)')
-      + card('Por cobrar', fmt$(r.claimAmount - r.claimRecovered), null, 'var(--red)')
-      + card('Abiertos', r.openClaims, 'en gestión')
+      + card(T('rep.card.claimed'), fmt$(r.claimAmount), null, '#B45309')
+      + card(T('rep.card.recovered'), fmt$(r.claimRecovered), null, 'var(--green)')
+      + card(T('rep.card.pendingcollect'), fmt$(r.claimAmount - r.claimRecovered), null, 'var(--red)')
+      + card(T('rep.card.open'), r.openClaims, T('rep.card.open.sub'))
       + '</div>');
   }
 
-  var tAirline = '<div class="tw" style="border:1px solid var(--border);border-radius:10px;"><table><thead><tr><th>Aerolínea</th><th>AWBs</th><th>Cajas</th><th>Tarifa prom.</th><th>Costo total</th></tr></thead><tbody>';
+  var tAirline = '<div class="tw" style="border:1px solid var(--border);border-radius:10px;"><table><thead><tr><th>'+T('fl.col.airline')+'</th><th>AWBs</th><th>'+T('scorecard.col.boxes')+'</th><th>'+T('scorecard.col.avgrate')+'</th><th>'+T('rep.card.totalcost')+'</th></tr></thead><tbody>';
   Object.keys(r.byAirline).sort(function(a,b){return r.byAirline[b].awbs - r.byAirline[a].awbs;}).forEach(function(a){
     var x = r.byAirline[a];
     var ar = x.rateCount>0 ? (x.rateSum/x.rateCount) : 0;
-    tAirline += '<tr><td><strong>'+esc(a)+'</strong></td><td>'+x.awbs+'</td><td>'+x.boxes.toLocaleString('es-EC')+'</td><td>$'+ar.toFixed(3)+'</td><td>'+fmt$(x.cost)+'</td></tr>';
+    tAirline += '<tr><td><strong>'+esc(a)+'</strong></td><td>'+x.awbs+'</td><td>'+x.boxes.toLocaleString(repLocale)+'</td><td>$'+ar.toFixed(3)+'</td><td>'+fmt$(x.cost)+'</td></tr>';
   });
   tAirline += '</tbody></table></div>';
-  blocks['rep-byairline'] = secWrap('rep-byairline', 'Desglose por aerolínea', tAirline);
+  blocks['rep-byairline'] = secWrap('rep-byairline', T('rep.sec.byairline'), tAirline);
 
   var tPort = '<div style="display:flex;gap:8px;flex-wrap:wrap;">';
   Object.keys(r.byPort).sort(function(a,b){return r.byPort[b]-r.byPort[a];}).forEach(function(p){
     tPort += '<div style="background:var(--lightgreen);border-radius:20px;padding:5px 14px;font-size:12px;font-weight:700;color:var(--green);">'+esc(p)+': '+r.byPort[p]+'</div>';
   });
   tPort += '</div>';
-  blocks['rep-byport'] = secWrap('rep-byport', 'AWBs por puerto de origen', tPort);
+  blocks['rep-byport'] = secWrap('rep-byport', T('rep.sec.byport'), tPort);
 
   // Siempre se arma en el orden de fábrica (resumen, incidencias, reclamos si aplica,
   // aerolínea, puerto) — applySectionOrder reacomoda después según lo guardado/arrastrado.
@@ -5229,32 +5233,34 @@ function renderReport(from, to) {
 function copyReport() {
   var r = window._lastReport;
   if (!r) { toast(T('rep.generatefirst'), 'err'); return; }
-  var t = 'REPORTE TRACKFLOW AIR — Jet Fresh Flowers Distributors\n';
-  t += 'Período: ' + reportPeriodTxt(r) + '\n';
-  t += 'Generado: ' + new Date().toLocaleString('es-EC') + '\n\n';
-  t += 'RESUMEN\n';
-  t += '• AWBs/Envíos: ' + r.count + '\n';
-  t += '• Cajas enviadas: ' + r.sent + ' | Confirmadas: ' + r.conf + ' (' + r.confRate.toFixed(1) + '%)\n';
-  t += '• Total FBE (Full Boxes): ' + r.fbe.toFixed(2) + '\n';
-  t += '• Costo total: ' + fmt$(r.cost) + '\n';
-  t += '• Tarifa promedio: $' + r.avgRate.toFixed(3) + '/kg\n\n';
-  t += 'INCIDENCIAS\n';
-  t += '• Cajas dañadas: ' + r.damaged + '\n';
-  t += '• Cajas perdidas por aerolínea: ' + r.lost + '\n';
-  t += '• Cajas en hold USDA: ' + r.usda + ' (liberadas: ' + r.usdaFreed + ')\n';
-  t += '• Vuelos demorados: ' + (r.byStatus.delayed||0) + '\n\n';
+  var cpLocale = lang==='en'?'en-US':'es-EC';
+  var boxesWord = T('common.boxes');
+  var t = T('rep.copy.title') + '\n';
+  t += T('rep.period.label') + ': ' + reportPeriodTxt(r) + '\n';
+  t += T('rep.generated') + ': ' + new Date().toLocaleString(cpLocale) + '\n\n';
+  t += T('rep.copy.summary') + '\n';
+  t += '• ' + T('rep.card.awbs') + ': ' + r.count + '\n';
+  t += '• ' + T('rep.card.boxessent') + ': ' + r.sent + ' | ' + T('rep.copy.confirmed') + ': ' + r.conf + ' (' + r.confRate.toFixed(1) + '%)\n';
+  t += '• ' + T('rep.copy.totalfbe') + ': ' + r.fbe.toFixed(2) + '\n';
+  t += '• ' + T('rep.card.totalcost') + ': ' + fmt$(r.cost) + '\n';
+  t += '• ' + T('rep.card.avgrate') + ': $' + r.avgRate.toFixed(3) + '/kg\n\n';
+  t += T('rep.sec.incidents').toUpperCase() + '\n';
+  t += '• ' + T('rep.copy.boxesdamaged') + ': ' + r.damaged + '\n';
+  t += '• ' + T('rep.copy.boxeslost') + ': ' + r.lost + '\n';
+  t += '• ' + T('rep.copy.boxesusda') + ': ' + r.usda + ' (' + T('rep.copy.released') + ': ' + r.usdaFreed + ')\n';
+  t += '• ' + T('rep.card.delayed') + ': ' + (r.byStatus.delayed||0) + '\n\n';
   if (r.claimAmount > 0) {
-    t += 'RECLAMOS\n';
-    t += '• Reclamado: ' + fmt$(r.claimAmount) + ' | Recuperado: ' + fmt$(r.claimRecovered) + ' | Por cobrar: ' + fmt$(r.claimAmount-r.claimRecovered) + '\n';
-    t += '• Reclamos abiertos: ' + r.openClaims + '\n\n';
+    t += T('rep.sec.claims').toUpperCase() + '\n';
+    t += '• ' + T('rep.card.claimed') + ': ' + fmt$(r.claimAmount) + ' | ' + T('rep.card.recovered') + ': ' + fmt$(r.claimRecovered) + ' | ' + T('rep.card.pendingcollect') + ': ' + fmt$(r.claimAmount-r.claimRecovered) + '\n';
+    t += '• ' + T('rep.copy.openclaims') + ': ' + r.openClaims + '\n\n';
   }
-  t += 'POR AEROLÍNEA\n';
+  t += T('rep.sec.byairline').toUpperCase() + '\n';
   Object.keys(r.byAirline).forEach(function(a){
     var x = r.byAirline[a];
     var ar = x.rateCount>0 ? (x.rateSum/x.rateCount) : 0;
-    t += '• ' + a + ': ' + x.awbs + ' AWBs, ' + x.boxes + ' cajas, $' + ar.toFixed(3) + '/kg, ' + fmt$(x.cost) + '\n';
+    t += '• ' + a + ': ' + x.awbs + ' AWBs, ' + x.boxes + ' ' + boxesWord + ', $' + ar.toFixed(3) + '/kg, ' + fmt$(x.cost) + '\n';
   });
-  t += '\nPOR PUERTO\n';
+  t += '\n' + T('rep.sec.byport').toUpperCase() + '\n';
   Object.keys(r.byPort).forEach(function(p){ t += '• ' + p + ': ' + r.byPort[p] + ' AWBs\n'; });
   navigator.clipboard.writeText(t).then(function(){ toast(T('toast.reportcopied'), 'ok'); },
     function(){ toast(T('toast.copyfail'), 'err'); });
@@ -5303,8 +5309,8 @@ function claimDeadlineTxt(f){
   var days = Math.ceil((new Date(f.claimDeadline) - new Date())/86400000);
   var done = f.claimStatus==='paid'||f.claimStatus==='rejected';
   if (done) return esc(f.claimDeadline);
-  if (days < 0) return '<strong style="color:var(--red);">'+esc(f.claimDeadline)+' — VENCIDO</strong>';
-  if (days <= 7) return '<strong style="color:#B45309;">'+esc(f.claimDeadline)+' — quedan '+days+' días</strong>';
+  if (days < 0) return '<strong style="color:var(--red);">'+esc(f.claimDeadline)+' — '+T('detail.claim.overdue')+'</strong>';
+  if (days <= 7) return '<strong style="color:#B45309;">'+esc(f.claimDeadline)+' — '+T('detail.claim.daysleft').replace('{n}',days)+'</strong>';
   return esc(f.claimDeadline);
 }
 
@@ -5317,10 +5323,10 @@ function calcQC() {
   var txt = document.getElementById('tip-qc-txt');
   if (damaged > 0 || lost > 0 || usda > 0) {
     var parts = [];
-    if (damaged > 0) parts.push(damaged + ' dañada' + (damaged>1?'s':''));
-    if (lost > 0) parts.push(lost + ' perdida' + (lost>1?'s':'') + ' por aerolínea');
-    if (usda > 0) parts.push(usda + ' en hold USDA');
-    txt.textContent = 'Incidencias registradas: ' + parts.join(', ') + '.';
+    if (damaged > 0) parts.push(damaged + ' ' + T(damaged>1?'calcqc.damaged.plural':'calcqc.damaged.singular'));
+    if (lost > 0) parts.push(lost + ' ' + T(lost>1?'calcqc.lost.plural':'calcqc.lost.singular'));
+    if (usda > 0) parts.push(usda + ' ' + T('calcqc.usdahold'));
+    txt.textContent = T('calcqc.intro') + ' ' + parts.join(', ') + '.';
     tip.style.display = 'flex';
   } else {
     tip.style.display = 'none';
@@ -5480,8 +5486,8 @@ function clearFlightForm() {
   document.getElementById('rate-mismatch-alert').style.display='none';
   document.getElementById('awb-status').style.display='none';
   document.getElementById('pod-status').style.display='none';
-  document.getElementById('awb-zone-txt').textContent='Clic para subir AWB PDF / Imagen';
-  document.getElementById('pod-zone-txt').textContent='Clic para adjuntar POD (PDF / Imagen) — se sube a OneDrive';
+  document.getElementById('awb-zone-txt').textContent=T('nf.uploadawb.cta');
+  document.getElementById('pod-zone-txt').textContent=T('nf.pod.cta');
   pendingPOD = null; pendingAWB = null; _pendingAl = null; window._lastDepartureDay = null; window._awbTotalPrepaid = 0; window._etdIsEstimate = false;
   ['f-ochagent','f-ochcarrier','f-wcharge','f-totalpaid','f-bmiss'].forEach(function(i){var e=document.getElementById(i); if(e) delete e.dataset.manual;});
   sv('f-myc-basis','kg');
@@ -5832,34 +5838,34 @@ function sl(s){return SL_KEY[s]?T(SL_KEY[s]):s;} function cl(s){return CL_KEY[s]
 // Formatea la diferencia de cajas: negativo=faltan (rojo), positivo=sobran (ámbar), 0=exacto
 function fmtBoxDiff(d){
   d = d||0;
-  if (d === 0) return '<span style="color:var(--green2);font-weight:700;">0 (exacto)</span>';
-  if (d < 0) return '<span style="color:var(--red);font-weight:700;">'+d+' (faltan '+Math.abs(d)+')</span>';
-  return '<span style="color:#B45309;font-weight:700;">+'+d+' (sobran '+d+')</span>';
+  if (d === 0) return '<span style="color:var(--green2);font-weight:700;">0 ('+T('boxdiff.exact')+')</span>';
+  if (d < 0) return '<span style="color:var(--red);font-weight:700;">'+d+' ('+T('boxdiff.missing').replace('{n}',Math.abs(d))+')</span>';
+  return '<span style="color:#B45309;font-weight:700;">+'+d+' ('+T('boxdiff.extra').replace('{n}',d)+')</span>';
 }
 // Celda de "Arribo Real" — estado confirmado por AeroDataBox
 function arrivalCell(f) {
   if (f.liveArrivedConfirmed || (f.liveStatus && f.liveStatus.toLowerCase()==='arrived')) {
     var when = f.arrivedTime ? fmtD(f.arrivedTime) : '';
-    return '<span style="display:inline-block;background:#D1FAE5;color:#065F46;font-weight:700;font-size:10px;padding:3px 8px;border-radius:10px;white-space:nowrap;" title="'+esc(when)+'">✅ Arribó'+(f.liveArrTerminal?' T'+esc(f.liveArrTerminal):'')+'</span>';
+    return '<span style="display:inline-block;background:#D1FAE5;color:#065F46;font-weight:700;font-size:10px;padding:3px 8px;border-radius:10px;white-space:nowrap;" title="'+esc(when)+'">✅ '+T('arrival.arrived')+(f.liveArrTerminal?' T'+esc(f.liveArrTerminal):'')+'</span>';
   }
   if (f.liveArrivedInferred) {
     var when2 = f.arrivedTime ? fmtD(f.arrivedTime) : '';
     return '<span style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">'
-      + '<span style="display:inline-block;background:#D1FAE5;color:#065F46;font-weight:700;font-size:10px;padding:3px 8px;border-radius:10px;border:1px dashed #34D399;" title="Arribo inferido: despegó y la hora de llegada ya pasó ('+esc(when2)+'). La aerolínea no reporta el aterrizaje — confirma con MAS Customs.">✅ Arribó ~</span>'
-      + '<button onclick="event.stopPropagation();confirmArrival(\''+f.id+'\')" title="Confirmar llegada real (MAS Customs ya avisó)" style="background:var(--green);color:#fff;border:none;border-radius:6px;font-size:9px;font-weight:700;padding:3px 6px;cursor:pointer;">✓ Confirmar</button>'
+      + '<span style="display:inline-block;background:#D1FAE5;color:#065F46;font-weight:700;font-size:10px;padding:3px 8px;border-radius:10px;border:1px dashed #34D399;" title="'+T('arrival.inferred.title').replace('{when}', esc(when2))+'">✅ '+T('arrival.inferred')+'</span>'
+      + '<button onclick="event.stopPropagation();confirmArrival(\''+f.id+'\')" title="'+T('arrival.confirm.title')+'" style="background:var(--green);color:#fff;border:none;border-radius:6px;font-size:9px;font-weight:700;padding:3px 6px;cursor:pointer;">✓ '+T('arrival.confirm')+'</button>'
       + '</span>';
   }
   // Para vuelos aún no arribados: botón manual "✓ Marcar arribo" (doble-check con MAS, sin editar)
   var manualBtn = (f.status !== 'delivered')
-    ? '<button onclick="event.stopPropagation();markArrivedManual(\''+f.id+'\')" title="Marcar como arribado a Miami (confirmación manual)" style="background:var(--green);color:#fff;border:none;border-radius:6px;font-size:9px;font-weight:700;padding:3px 7px;cursor:pointer;white-space:nowrap;">✓ Marcar arribo</button>'
+    ? '<button onclick="event.stopPropagation();markArrivedManual(\''+f.id+'\')" title="'+T('arrival.markmanual.title')+'" style="background:var(--green);color:#fff;border:none;border-radius:6px;font-size:9px;font-weight:700;padding:3px 7px;cursor:pointer;white-space:nowrap;">✓ '+T('arrival.markmanual')+'</button>'
     : '';
   var s = (f.liveStatus||'').toLowerCase();
   function withBtn(badge){ return manualBtn ? '<span style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">'+badge+manualBtn+'</span>' : badge; }
-  if (s === 'enroute' || s === 'departed') return withBtn('<span style="display:inline-block;background:#DBEAFE;color:#1E40AF;font-weight:700;font-size:10px;padding:3px 8px;border-radius:10px;white-space:nowrap;">✈ En ruta</span>');
-  if (s === 'delayed') return withBtn('<span style="display:inline-block;background:#FEE2E2;color:#991B1B;font-weight:700;font-size:10px;padding:3px 8px;border-radius:10px;white-space:nowrap;">🔴 Demorado</span>');
-  if (s === 'canceled') return withBtn('<span style="display:inline-block;background:#FEE2E2;color:#991B1B;font-weight:700;font-size:10px;padding:3px 8px;border-radius:10px;">❌ Cancelado</span>');
-  if (f.liveLastCheck) return withBtn('<span style="font-size:10px;color:var(--t3);">🕐 Programado</span>');
-  return withBtn('<span style="font-size:10px;color:var(--t3);" title="Sin rastreo — agrega AviationStack API Key en Configuración">—</span>');
+  if (s === 'enroute' || s === 'departed') return withBtn('<span style="display:inline-block;background:#DBEAFE;color:#1E40AF;font-weight:700;font-size:10px;padding:3px 8px;border-radius:10px;white-space:nowrap;">✈ '+T('arrival.enroute')+'</span>');
+  if (s === 'delayed') return withBtn('<span style="display:inline-block;background:#FEE2E2;color:#991B1B;font-weight:700;font-size:10px;padding:3px 8px;border-radius:10px;white-space:nowrap;">🔴 '+T('fl.delayed')+'</span>');
+  if (s === 'canceled') return withBtn('<span style="display:inline-block;background:#FEE2E2;color:#991B1B;font-weight:700;font-size:10px;padding:3px 8px;border-radius:10px;">❌ '+T('arrival.canceled')+'</span>');
+  if (f.liveLastCheck) return withBtn('<span style="font-size:10px;color:var(--t3);">🕐 '+T('arrival.scheduled')+'</span>');
+  return withBtn('<span style="font-size:10px;color:var(--t3);" title="'+T('arrival.notracking.title')+'">—</span>');
 }
 
 // Marca manualmente un vuelo como arribado a Miami (un clic, sin abrir edición)
@@ -5871,7 +5877,7 @@ async function markArrivedManual(id){
   f.liveArrivedConfirmed = true;
   f.liveArrivedInferred = false;
   if (!f.arrivedTime) f.arrivedTime = new Date().toISOString();
-  auditNote(f, null, 'Arribo marcado manualmente (botón en columna)');
+  auditNote(f, null, T('audit.manualarrival'));
   await saveFlight_SP(f); // se guarda en Supabase — si no, "arribado" se revierte al recargar
   renderScreen(screen);
   updateBadges();
@@ -5885,13 +5891,13 @@ function reprogDetailRows(f){
   if (!f.reprogs || !f.reprogs.length) return '';
   var S2 = function(t){ return '<div style="grid-column:1/-1;font-size:11px;font-weight:800;color:#B45309;text-transform:uppercase;letter-spacing:.05em;margin:8px 0 2px;">'+t+'</div>'; };
   var R2 = function(l,v){ return '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px;"><span style="color:var(--t3);">'+l+'</span><span style="text-align:right;color:var(--t1);">'+v+'</span></div>'; };
-  var rows = S2('🔄 Reprogramaciones ('+f.reprogs.length+')');
+  var rows = S2('🔄 '+T('detail.reprogs').replace('{n}', f.reprogs.length));
   f.reprogs.forEach(function(rp,i){
     var when = rp.at ? fmtD(rp.at) : '';
     // Las marcadas a mano (botón "Marcar retraso") llevan una etiqueta distinta de las que
     // la app detecta sola, para que quede claro de dónde salió cada entrada del historial.
-    var tag = rp.manual ? ' <span style="font-size:9px;color:var(--green);">✍ manual</span>' : '';
-    rows += R2('#'+(i+1)+' '+esc(rp.agency||'')+tag, '<span style="font-size:11px;">'+esc(rp.changes)+'</span>'+(rp.reason?'<br><span style="font-size:10px;color:var(--t3);">Motivo: '+esc(rp.reason)+'</span>':'')+'<br><span style="font-size:9px;color:var(--t3);">'+esc(when)+(rp.by?' · '+esc(rp.by):'')+'</span>');
+    var tag = rp.manual ? ' <span style="font-size:9px;color:var(--green);">✍ '+T('detail.reprogs.manual')+'</span>' : '';
+    rows += R2('#'+(i+1)+' '+esc(rp.agency||'')+tag, '<span style="font-size:11px;">'+esc(rp.changes)+'</span>'+(rp.reason?'<br><span style="font-size:10px;color:var(--t3);">'+T('detail.reprogs.reason')+': '+esc(rp.reason)+'</span>':'')+'<br><span style="font-size:9px;color:var(--t3);">'+esc(when)+(rp.by?' · '+esc(rp.by):'')+'</span>');
   });
   return rows;
 }
@@ -6158,11 +6164,11 @@ function renderToday() {
   });
   if (!todayFlights.length) { panel.style.display = 'none'; return; }
   panel.style.display = 'block';
-  countEl.textContent = todayFlights.length + ' vuelo' + (todayFlights.length>1?'s':'');
+  countEl.textContent = todayFlights.length + ' ' + (todayFlights.length>1?T('today.flights.plural'):T('today.flights.singular'));
   list.innerHTML = todayFlights.map(function(f){
     var arr = arrivalCell(f);
-    var eta = f.eta ? etaCell(f) : '<span style="font-size:11px;color:var(--t3);">Sin ETA</span>';
-    var etaZones = f.eta ? '<div style="font-size:10px;color:var(--t3);margin-top:3px;">🛬 Llega: '+arrivalBothZones(f.eta)+'</div>' : '';
+    var eta = f.eta ? etaCell(f) : '<span style="font-size:11px;color:var(--t3);">'+T('today.noeta')+'</span>';
+    var etaZones = f.eta ? '<div style="font-size:10px;color:var(--t3);margin-top:3px;">🛬 '+T('today.arrives')+': '+arrivalBothZones(f.eta)+'</div>' : '';
     return '<div onclick="openDetail(\''+f.id+'\')" style="cursor:pointer;background:var(--surf);border:1px solid var(--border);border-radius:9px;padding:9px 12px;transition:all .14s;" onmouseover="this.style.borderColor=\'var(--green)\'" onmouseout="this.style.borderColor=\'var(--border)\'">'
       + '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">'
       + '<div style="display:flex;align-items:center;gap:12px;min-width:0;">'
@@ -6268,7 +6274,7 @@ function renderDash(){
   renderUrgent();
   renderToday();
   var alertCard=document.getElementById('rate-alert-card'), alertList=document.getElementById('rate-alert-list');
-  if(rateAlerts.length>0){alertCard.classList.add('show');alertList.innerHTML=rateAlerts.map(function(f){return'<div class="alert-item">✈ '+esc(f.num)+' ('+esc(f.origin)+'→'+esc(f.dest)+'): Tarifa real $'+parseFloat(f.rate).toFixed(3)+'/kg vs Esperada $'+parseFloat(f.rateExp).toFixed(3)+'/kg — Dif: $'+(parseFloat(f.rate)-parseFloat(f.rateExp)).toFixed(3)+'</div>';}).join('');}
+  if(rateAlerts.length>0){alertCard.classList.add('show');alertList.innerHTML=rateAlerts.map(function(f){return'<div class="alert-item">✈ '+esc(f.num)+' ('+esc(f.origin)+'→'+esc(f.dest)+'): '+T('ratealert.actual')+' $'+parseFloat(f.rate).toFixed(3)+'/kg '+T('ratealert.vsexpected')+' $'+parseFloat(f.rateExp).toFixed(3)+'/kg — '+T('ratealert.diff')+': $'+(parseFloat(f.rate)-parseFloat(f.rateExp)).toFixed(3)+'</div>';}).join('');}
   else alertCard.classList.remove('show');
   var ab=document.getElementById('badge-alert'); ab.style.display=rateAlerts.length>0?'':'none'; ab.textContent=rateAlerts.length;
   renderDashCharts();
@@ -6290,7 +6296,7 @@ function renderWorldClocks(){
   var homeDay = new Intl.DateTimeFormat('en-CA',{timeZone:HOME_TZ.tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
   var html = Object.keys(zones).map(function(tz){
     var label = zones[tz];
-    var time = new Intl.DateTimeFormat('es-EC',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:tz}).format(now);
+    var time = new Intl.DateTimeFormat(lang==='en'?'en-US':'es-EC',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:tz}).format(now);
     // Marcar diferencia de día (útil para zonas lejanas como Nueva Zelanda)
     var dayThere = new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
     var dayTag = '';
@@ -6350,10 +6356,10 @@ function renderDashCharts(){
     else counts.pending++;
   });
   var fleetData=[], fleetLabels=[], fleetColors=[];
-  if(counts.transit){fleetLabels.push('En ruta');fleetData.push(counts.transit);fleetColors.push('#2563EB');}
-  if(counts.pending){fleetLabels.push('Programado');fleetData.push(counts.pending);fleetColors.push('#D97706');}
-  if(counts.delivered){fleetLabels.push('Arribado');fleetData.push(counts.delivered);fleetColors.push('#1B7A3E');}
-  if(counts.delayed){fleetLabels.push('Demorado');fleetData.push(counts.delayed);fleetColors.push('#DC2626');}
+  if(counts.transit){fleetLabels.push(T('arrival.enroute'));fleetData.push(counts.transit);fleetColors.push('#2563EB');}
+  if(counts.pending){fleetLabels.push(T('arrival.scheduled'));fleetData.push(counts.pending);fleetColors.push('#D97706');}
+  if(counts.delivered){fleetLabels.push(T('arrival.arrived'));fleetData.push(counts.delivered);fleetColors.push('#1B7A3E');}
+  if(counts.delayed){fleetLabels.push(T('fl.delayed'));fleetData.push(counts.delayed);fleetColors.push('#DC2626');}
   var txt='#6B7280';
   if(_dashCharts.fleet){_dashCharts.fleet.destroy();_dashCharts.fleet=null;}
   var fleetCanvas=document.getElementById('chart-fleet');
@@ -6380,7 +6386,7 @@ function renderDashCharts(){
   if(_dashCharts.cold){_dashCharts.cold.destroy();_dashCharts.cold=null;}
   if(!coldFlights.length){
     if(coldCanvas)coldCanvas.style.display='none';
-    if(coldEmpty){coldEmpty.style.display='block';coldEmpty.textContent='Sin registros de temperatura en los vuelos de hoy.';}
+    if(coldEmpty){coldEmpty.style.display='block';coldEmpty.textContent=T('dashchart.coldchain.empty');}
     return;
   }
   if(coldCanvas)coldCanvas.style.display='block';
@@ -6396,7 +6402,7 @@ function renderDashCharts(){
     type:'bar',
     data:{labels:labels,datasets:[{data:temps,backgroundColor:colors,borderRadius:4,barThickness:24}]},
     options:{responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return c.parsed.y+'°C (rango '+min+'–'+max+'°C)';}}}},
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return c.parsed.y+'°C ('+T('dashchart.coldchain.range').replace('{min}',min).replace('{max}',max)+')';}}}},
       scales:{x:{grid:{display:false},ticks:{font:{size:9},color:txt}},y:{grid:{color:'rgba(0,0,0,0.06)'},ticks:{font:{size:10},color:txt},suggestedMin:0,suggestedMax:Math.max(max+2,12)}}}
   });
 }
@@ -6503,12 +6509,12 @@ function updateSortIndicators(){
 
 function renderAgencies(){
   var tb=document.getElementById('agencies-tbody');tb.innerHTML='';
-  if(!DB.agencies.length){tb.innerHTML=erow(6,'Sin agencias aún.');return;}
+  if(!DB.agencies.length){tb.innerHTML=erow(6,T('set.noagenciesyet'));return;}
   DB.agencies.forEach(function(a){
     var tr=document.createElement('tr');tr.className='dr';
     tr.innerHTML='<td><strong>'+esc(a.name)+'</strong></td><td>'+esc(a.contact||'—')+'</td><td>'+esc(a.phone||'—')+'</td><td>'+esc(a.email||'—')+'</td>'
-      +'<td><button class="btn xs" style="background:var(--lightgreen);color:var(--green);border-color:var(--midgreen);" onclick="event.stopPropagation();viewAgencyPerf()">📊 Ver desempeño</button></td>'
-      +'<td><div style="display:flex;gap:5px;"><button class="btn xs" onclick="event.stopPropagation();editAgencyFn(\''+a.id+'\')">Editar</button><button class="btn xs danger" onclick="event.stopPropagation();deleteAgencyFn(\''+a.id+'\')">Eliminar</button></div></td>';
+      +'<td><button class="btn xs" style="background:var(--lightgreen);color:var(--green);border-color:var(--midgreen);" onclick="event.stopPropagation();viewAgencyPerf()">📊 '+T('agencies.viewperf')+'</button></td>'
+      +'<td><div style="display:flex;gap:5px;"><button class="btn xs" onclick="event.stopPropagation();editAgencyFn(\''+a.id+'\')">'+T('common.edit')+'</button><button class="btn xs danger" onclick="event.stopPropagation();deleteAgencyFn(\''+a.id+'\')">'+T('common.delete')+'</button></div></td>';
     document.getElementById('agencies-tbody').appendChild(tr);
   });
 }
@@ -6526,18 +6532,18 @@ function renderProblemRanking(){
   var fl = DB.flights.filter(function(f){ return f.status !== 'delivered' || !f.completed; });
   var ranked = fl.map(function(f){
     var score = 0, why = [];
-    if (f.status==='delayed'){ score+=45; why.push('🔴 demorado'); }
-    if (f.confst==='unconfirmed'){ score+=25; why.push('sin confirmar'); }
-    else if (f.confst==='partial'){ score+=12; why.push('confirmación parcial'); }
+    if (f.status==='delayed'){ score+=45; why.push('🔴 '+T('fl.delayed').toLowerCase()); }
+    if (f.confst==='unconfirmed'){ score+=25; why.push(T('problems.unconfirmed')); }
+    else if (f.confst==='partial'){ score+=12; why.push(T('problems.partialconfirm')); }
     var lost=parseInt(f.blost)||0, dmg=parseInt(f.bdamaged)||0;
     var usda=parseInt(f.busda)||0, freed=parseInt(f.busdaReleased)||0;
-    if (lost>0){ score+=15; why.push(lost+' perdidas'); }
-    if (dmg>0){ score+=10; why.push(dmg+' dañadas'); }
-    if (usda>0 && !f.usdaFreed && freed<usda){ score+=20; why.push('🛃 hold USDA'); }
-    if (f.reprogs && f.reprogs.length && !f.reprogAck){ score+=15; why.push('🔄 reprogramado'); }
-    if (!f.tempAck && typeof tempViolations==='function' && tempViolations(f).length){ score+=15; why.push('❄️ temperatura'); }
+    if (lost>0){ score+=15; why.push(lost+' '+T('problems.lost')); }
+    if (dmg>0){ score+=10; why.push(dmg+' '+T('problems.damaged')); }
+    if (usda>0 && !f.usdaFreed && freed<usda){ score+=20; why.push('🛃 '+T('problems.usdahold')); }
+    if (f.reprogs && f.reprogs.length && !f.reprogAck){ score+=15; why.push('🔄 '+T('problems.reprogrammed')); }
+    if (!f.tempAck && typeof tempViolations==='function' && tempViolations(f).length){ score+=15; why.push('❄️ '+T('problems.temperature')); }
     var ra=parseFloat(f.rate)||0, re=parseFloat(f.rateExp)||0;
-    if (re>0 && ra>0 && Math.abs(ra-re)>0.001){ score+=8; why.push('tarifa ≠ esperada'); }
+    if (re>0 && ra>0 && Math.abs(ra-re)>0.001){ score+=8; why.push(T('problems.ratemismatch')); }
     if (f.completed) score = Math.max(0, score-40);
     else if (f.arrived) score = Math.max(0, score-25);
     return { f:f, score:score, why:why };
@@ -6545,7 +6551,7 @@ function renderProblemRanking(){
     .sort(function(a,b){ return b.score-a.score; })
     .slice(0,5);
   if (!ranked.length){
-    box.innerHTML = '<div style="font-size:12px;color:var(--t3);text-align:center;padding:10px;">✓ Ningún envío con problemas pendientes. Todo bajo control.</div>';
+    box.innerHTML = '<div style="font-size:12px;color:var(--t3);text-align:center;padding:10px;">✓ '+T('problems.none')+'</div>';
     return;
   }
   box.innerHTML = ranked.map(function(x){
@@ -6568,18 +6574,18 @@ function renderSettingsPage(){
     var awbCount = DB.flights.filter(function(f){ return f.awbUrl && f.awbUrl.indexOf('data:')===0; }).length;
     var barColor = si.pct >= 85 ? 'var(--red)' : (si.pct >= 60 ? '#F59E0B' : 'var(--green)');
     meter.innerHTML = '<div style="display:flex;justify-content:space-between;margin-bottom:4px;">'
-      + '<span>Espacio usado: <strong>' + si.kb + ' KB</strong> de ~5000 KB</span>'
+      + '<span>'+T('settings.storage.used')+': <strong>' + si.kb + ' KB</strong> '+T('settings.storage.of')+' ~5000 KB</span>'
       + '<strong style="color:' + barColor + ';">' + si.pct + '%</strong></div>'
       + '<div style="height:7px;background:var(--border);border-radius:4px;overflow:hidden;">'
       + '<div style="height:100%;width:' + si.pct + '%;background:' + barColor + ';border-radius:4px;"></div></div>'
-      + '<div style="font-size:10px;color:var(--t3);margin-top:4px;">' + DB.flights.length + ' vuelos · ' + podCount + ' POD adjuntos · ' + awbCount + ' PDF de AWB guardados'
-      + (si.pct >= 60 ? ' · <strong style="color:'+barColor+';">Conviene liberar espacio (los datos ya están a salvo en Supabase)</strong>' : '') + '</div>';
+      + '<div style="font-size:10px;color:var(--t3);margin-top:4px;">' + DB.flights.length + ' '+T('nav.flights').toLowerCase()+' · ' + podCount + ' '+T('settings.storage.podsattached')+' · ' + awbCount + ' '+T('settings.storage.awbssaved')
+      + (si.pct >= 60 ? ' · <strong style="color:'+barColor+';">'+T('settings.storage.freeup')+'</strong>' : '') + '</div>';
     // Estado del último respaldo (copia extra opcional en .json — los datos reales ya están en Supabase)
     var dsb = daysSinceBackup();
     var bkTxt = dsb === null
-      ? '<span style="color:var(--t3);">Sin copia .json exportada todavía (opcional)</span>'
-      : (dsb === 0 ? '<strong style="color:var(--green);">Último respaldo: hoy ✓</strong>'
-        : '<span style="color:var(--t3);">Último respaldo: hace ' + dsb + ' día' + (dsb>1?'s':'') + '</span>');
+      ? '<span style="color:var(--t3);">'+T('settings.backup.none')+'</span>'
+      : (dsb === 0 ? '<strong style="color:var(--green);">'+T('settings.backup.today')+'</strong>'
+        : '<span style="color:var(--t3);">'+T(dsb>1?'settings.backup.daysago.plural':'settings.backup.daysago.singular').replace('{n}',dsb)+'</span>');
     meter.innerHTML += '<div style="font-size:10px;margin-top:6px;padding-top:6px;border-top:1px solid var(--border);">' + bkTxt + '</div>';
   }
   sv('cfg-groq',CFG.groqKey||''); sv('cfg-consignees',CFG.consignees||'MAS Customs,Delivery Plus'); renderSeasonsConfig(); sv('cfg-temp-min', CFG.tempMin!==undefined?CFG.tempMin:1); sv('cfg-temp-max', CFG.tempMax!==undefined?CFG.tempMax:8);
@@ -6593,9 +6599,9 @@ function renderSettingsPage(){
   initDragSections('settings', '.set-grid', '[data-sec]', '.ss-t');
   applySectionOrder('settings', '.set-grid', '[data-sec]');
   var el=document.getElementById('set-agencies');
-  if(!DB.agencies.length){el.innerHTML='<div style="font-size:12px;color:var(--t3);">Sin agencias aún.</div>';return;}
+  if(!DB.agencies.length){el.innerHTML='<div style="font-size:12px;color:var(--t3);">'+T('set.noagenciesyet')+'</div>';return;}
   el.innerHTML='';
-  DB.agencies.forEach(function(a){var row=document.createElement('div');row.className='ag-row';row.innerHTML='<span><strong>'+esc(a.name)+'</strong>'+(a.contact?' · '+esc(a.contact):'')+(a.email?' · '+esc(a.email):'')+'</span><div style="display:flex;gap:5px;"><button class="btn xs" onclick="editAgencyFn(\''+a.id+'\')">Editar</button><button class="btn xs danger" onclick="deleteAgencyFn(\''+a.id+'\')">Eliminar</button></div>';el.appendChild(row);});
+  DB.agencies.forEach(function(a){var row=document.createElement('div');row.className='ag-row';row.innerHTML='<span><strong>'+esc(a.name)+'</strong>'+(a.contact?' · '+esc(a.contact):'')+(a.email?' · '+esc(a.email):'')+'</span><div style="display:flex;gap:5px;"><button class="btn xs" onclick="editAgencyFn(\''+a.id+'\')">'+T('common.edit')+'</button><button class="btn xs danger" onclick="deleteAgencyFn(\''+a.id+'\')">'+T('common.delete')+'</button></div>';el.appendChild(row);});
 }
 
 // ══ DETAIL ══
@@ -6607,11 +6613,11 @@ function openDetail(id){
   if (f.num) titleParts.push(f.num);
   if (f.awb) titleParts.push('AWB '+f.awb);
   if (f.origin) titleParts.push(f.origin);
-  document.getElementById('detail-title').textContent=(titleParts.length?titleParts.join(' · '):'Vuelo')+' — Detalle';
+  document.getElementById('detail-title').textContent=(titleParts.length?titleParts.join(' · '):T('detail.titlefallback'))+' — '+T('detail.titlesuffix');
   var R=function(k,v){return'<div class="drow"><span class="dk">'+k+'</span><span class="dv">'+v+'</span></div>';};
   var S=function(t){return'<div class="dsec">'+t+'</div>';};
-  var b=S('VUELO')+R('Vuelo #','<span style="font-family:var(--mono);font-weight:700;color:var(--green);font-size:14px;">'+esc(f.num)+'</span>'+(f.departureDay?' <span style="font-size:10px;color:var(--t3);">(sale día '+f.departureDay+')</span>':''))+R('Aerolínea',esc(f.airline))+R('Ruta',esc(f.origin)+' → '+esc(f.dest))+R('ETD',fmtD(f.etd)+(f.etd?' <span style="font-size:10px;color:var(--t3);">('+fmtTimeInTZ(f.etd,originTZ(f).tz)+' '+originTZ(f).label+')</span>':''))+R('ETA',fmtD(f.eta)+(f.eta?'<div style="font-size:10px;color:var(--t3);margin-top:2px;">🛬 '+arrivalBothZones(f.eta)+'</div>':''))+R('Estado','<span class="pill '+f.status+'">'+sl(f.status)+'</span>')+R('Prioridad',esc(f.priority))+R('Creado por',f.createdby?'<strong style="color:var(--green);">'+esc(f.createdby)+'</strong>':'—')+R('Modificado',esc(f.modifiedAt||'—'))+S('AGENCIA Y GUÍA AÉREA')+R('Agencia de carga','<strong>'+esc(f.agName||'—')+'</strong>')+R('Contacto',esc(f.agcontact||'—'))+R('Teléfono',esc(f.agphone||'—'))+R('Email',esc(f.agemail||'—'))+R('AWB #','<span style="font-family:var(--mono);color:var(--green);">'+esc(f.awb||'—')+'</span>')+R('PDF del AWB',f.awbUrl?'<a href="#" onclick="event.preventDefault();viewAWBByFlight(\''+f.id+'\')" style="color:var(--green);font-weight:700;">📄 Ver/Descargar '+esc(f.awbName||'AWB')+'</a>':'No guardado')+S('CONTEO DE CAJAS')+R('Cajas enviadas',f.bsent)+R('Cajas confirmadas','<strong style="color:var(--green2);">'+f.bconf+'</strong>')+R('Cajas faltantes/excedentes',fmtBoxDiff(f.bmiss))+R('Estado conf.','<span class="pill '+f.confst+'">'+cl(f.confst)+'</span>')+S('CARGA')+R('Peso bruto',f.weight?f.weight+' kg':'—')+R('Peso facturable',f.cweight?f.cweight+' kg':'—')+R('FBE (Full Boxes)',f.fbe>0?'<strong>'+f.fbe+'</strong> cajas equiv.':'—')+R('Tipo de carga',esc(f.ctype||'—'))+R('Manejo',esc(f.handling||'—'))+R('Tipo de guía',commodityCell(f))+R('Código HS',esc(f.hs||'—'))+tempDetailRows(f)+reprogDetailRows(f)+S('FINANCIEROS AWB')+R('Tarifa base/kg',f.rateBase?'$'+parseFloat(f.rateBase).toFixed(3):(f.rate?'$'+parseFloat(f.rate).toFixed(3):'—'))+R('MYC/kg',f.myc?'$'+parseFloat(f.myc).toFixed(3):'—')+R('ESC/kg',f.esc?'$'+parseFloat(f.esc).toFixed(3):'—')+R('<strong>Tarifa efectiva/kg (base+MYC+ESC)</strong>',f.rate?'<strong style="color:var(--green);">$'+parseFloat(f.rate).toFixed(3)+'</strong>':'—')+R('Tarifa esperada/kg',f.rateExp?'<span style="color:'+(f.rate&&Math.abs(parseFloat(f.rate)-parseFloat(f.rateExp))>0.001?'var(--red)':'var(--green)')+'">$'+parseFloat(f.rateExp).toFixed(3)+'</span>':'—')+R('Cargo peso',f.wcharge?'$'+parseFloat(f.wcharge).toFixed(2):'—')+R('MAA',f.maa?'$'+parseFloat(f.maa).toFixed(2):'—')+R('AWC',f.awc?'$'+parseFloat(f.awc).toFixed(2):'—')+R('Otros (agente)',f.ochagent?'$'+parseFloat(f.ochagent).toFixed(2):'—')+R('Otros (carrier)',f.ochcarrier?'$'+parseFloat(f.ochcarrier).toFixed(2):'—')+R('<strong>TOTAL PREPAGADO</strong>',f.totalpaid?'<strong style="color:var(--green2);font-size:15px;">$'+parseFloat(f.totalpaid).toFixed(2)+'</strong>':'—')+R('Total cobrar',f.totalcoll?'$'+parseFloat(f.totalcoll).toFixed(2):'$0.00')+S('REMITENTE Y CONSIGNATARIO')+R('Remitente',esc(f.sname||'Jet Fresh Flowers Distributors'))+R('Consignatario','<strong>'+esc(f.consignee||'—')+'</strong>')+S('CONFIRMACIÓN DE ESTADO')+R('Estado actual','<span class="pill '+f.status+'">'+sl(f.status)+'</span>'+(f.manualDelivered?' <span style="font-size:10px;color:var(--green);">✓ confirmado manualmente</span>':' <span style="font-size:10px;color:var(--t3);">(automático)</span>'))+R('Llegó a destino',f.arrived?'<strong style="color:var(--green);">✓ Sí</strong>':'<span style="color:var(--t3);">No confirmado</span>')+R('Proceso terminado',f.completed?'<strong style="color:var(--green);">✓ Sí</strong>':'<span style="color:var(--t3);">No</span>')+R('Hora llegada real',f.arrivedTime?fmtD(f.arrivedTime):'—')+R('Observaciones',f.statusNotes?esc(f.statusNotes):'—')+S('CONTROL DE CALIDAD Y USDA')+R('Cajas dañadas',f.bdamaged>0?'<strong style="color:var(--red);">'+f.bdamaged+'</strong>':'0')+R('Cajas perdidas (aerolínea)',f.blost>0?'<strong style="color:var(--red);">'+f.blost+'</strong>':'0')+R('Cajas en hold USDA',f.busda>0?'<strong style="color:#B45309;">'+f.busda+'</strong>':'0')+R('Cajas liberadas USDA',f.busdaReleased>0?'<strong style="color:var(--green);">'+f.busdaReleased+'</strong>':'0')+R('Estado USDA',f.usdaFreed?'<strong style="color:var(--green);">✅ Liberado</strong>':(f.usdaHold?'<strong style="color:#B45309;">🛃 En hold</strong>':'<span style="color:var(--t3);">Sin retención</span>'))+R('Hora liberación USDA',f.usdaFreedTime?fmtD(f.usdaFreedTime):'—')+R('Observaciones calidad',f.qcNotes?esc(f.qcNotes):'—')+S('RECLAMO A LA AEROLÍNEA')+R('Estado del reclamo',claimLabel(f.claimStatus))+R('Monto reclamado',f.claimAmount>0?'<strong>'+fmt$(f.claimAmount)+'</strong>':'—')+R('Monto recuperado',f.claimRecovered>0?'<strong style="color:var(--green);">'+fmt$(f.claimRecovered)+'</strong>':'—')+R('N° de reclamo',f.claimRef?esc(f.claimRef):'—')+R('Presentado',f.claimDate?esc(f.claimDate):'—')+R('Fecha límite',claimDeadlineTxt(f))+R('Notas del reclamo',f.claimNotes?esc(f.claimNotes):'—')+S('PRUEBA DE ENTREGA (POD)')+R('Documento POD',f.podUrl?'<a href="#" onclick="event.preventDefault();viewPODByFlight(\''+f.id+'\')" style="color:var(--green);font-weight:700;">📄 Ver/Descargar '+esc(f.podName||'POD')+'</a>':'Sin POD adjunto');
-  if(f.notes)b+=S('NOTAS')+R('Notas',esc(f.notes));
+  var b=S(T('detail.sec.flight'))+R(T('fl.col.flightnum'),'<span style="font-family:var(--mono);font-weight:700;color:var(--green);font-size:14px;">'+esc(f.num)+'</span>'+(f.departureDay?' <span style="font-size:10px;color:var(--t3);">('+T('detail.departs.day').replace('{d}',f.departureDay)+')</span>':''))+R(T('fl.col.airline'),esc(f.airline))+R(T('detail.route'),esc(f.origin)+' → '+esc(f.dest))+R(T('fl.col.etd'),fmtD(f.etd)+(f.etd?' <span style="font-size:10px;color:var(--t3);">('+fmtTimeInTZ(f.etd,originTZ(f).tz)+' '+originTZ(f).label+')</span>':''))+R(T('fl.col.eta'),fmtD(f.eta)+(f.eta?'<div style="font-size:10px;color:var(--t3);margin-top:2px;">🛬 '+arrivalBothZones(f.eta)+'</div>':''))+R(T('fl.col.status'),'<span class="pill '+f.status+'">'+sl(f.status)+'</span>')+R(T('detail.priority'),esc(f.priority))+R(T('detail.createdby'),f.createdby?'<strong style="color:var(--green);">'+esc(f.createdby)+'</strong>':'—')+R(T('detail.modified'),esc(f.modifiedAt||'—'))+S(T('detail.sec.agency'))+R(T('detail.agency.forwarder'),'<strong>'+esc(f.agName||'—')+'</strong>')+R(T('detail.contact'),esc(f.agcontact||'—'))+R(T('detail.phone'),esc(f.agphone||'—'))+R('Email',esc(f.agemail||'—'))+R(T('fl.col.awb'),'<span style="font-family:var(--mono);color:var(--green);">'+esc(f.awb||'—')+'</span>')+R(T('detail.awbpdf'),f.awbUrl?'<a href="#" onclick="event.preventDefault();viewAWBByFlight(\''+f.id+'\')" style="color:var(--green);font-weight:700;">📄 '+T('detail.viewdownload')+' '+esc(f.awbName||'AWB')+'</a>':T('detail.notsaved'))+S(T('detail.sec.boxcount'))+R(T('audit.lbl.bsent'),f.bsent)+R(T('audit.lbl.bconf'),'<strong style="color:var(--green2);">'+f.bconf+'</strong>')+R(T('detail.boxmissing'),fmtBoxDiff(f.bmiss))+R(T('detail.confstatus'),'<span class="pill '+f.confst+'">'+cl(f.confst)+'</span>')+S(T('detail.sec.cargo'))+R(T('detail.grossweight'),f.weight?f.weight+' kg':'—')+R(T('detail.chargeableweight'),f.cweight?f.cweight+' kg':'—')+R(T('detail.fbe'),f.fbe>0?'<strong>'+f.fbe+'</strong> '+T('detail.boxesequiv'):'—')+R(T('detail.cargotype'),esc(f.ctype||'—'))+R(T('detail.handling'),esc(f.handling||'—'))+R(T('detail.waybilltype'),commodityCell(f))+R(T('detail.hscode'),esc(f.hs||'—'))+tempDetailRows(f)+reprogDetailRows(f)+S(T('detail.sec.financial'))+R(T('detail.ratebase'),f.rateBase?'$'+parseFloat(f.rateBase).toFixed(3):(f.rate?'$'+parseFloat(f.rate).toFixed(3):'—'))+R('MYC/kg',f.myc?'$'+parseFloat(f.myc).toFixed(3):'—')+R('ESC/kg',f.esc?'$'+parseFloat(f.esc).toFixed(3):'—')+R('<strong>'+T('detail.rateeffective')+'</strong>',f.rate?'<strong style="color:var(--green);">$'+parseFloat(f.rate).toFixed(3)+'</strong>':'—')+R(T('nf.rateexp.label'),f.rateExp?'<span style="color:'+(f.rate&&Math.abs(parseFloat(f.rate)-parseFloat(f.rateExp))>0.001?'var(--red)':'var(--green)')+'">$'+parseFloat(f.rateExp).toFixed(3)+'</span>':'—')+R(T('detail.wcharge'),f.wcharge?'$'+parseFloat(f.wcharge).toFixed(2):'—')+R('MAA',f.maa?'$'+parseFloat(f.maa).toFixed(2):'—')+R('AWC',f.awc?'$'+parseFloat(f.awc).toFixed(2):'—')+R(T('detail.others.agent'),f.ochagent?'$'+parseFloat(f.ochagent).toFixed(2):'—')+R(T('detail.others.carrier'),f.ochcarrier?'$'+parseFloat(f.ochcarrier).toFixed(2):'—')+R('<strong>'+T('detail.totalprepaid')+'</strong>',f.totalpaid?'<strong style="color:var(--green2);font-size:15px;">$'+parseFloat(f.totalpaid).toFixed(2)+'</strong>':'—')+R(T('detail.totalcollect'),f.totalcoll?'$'+parseFloat(f.totalcoll).toFixed(2):'$0.00')+S(T('detail.sec.shipper'))+R(T('detail.shipper'),esc(f.sname||'Jet Fresh Flowers Distributors'))+R(T('nf.consignee.label'),'<strong>'+esc(f.consignee||'—')+'</strong>')+S(T('detail.sec.statusconfirm'))+R(T('detail.currentstatus'),'<span class="pill '+f.status+'">'+sl(f.status)+'</span>'+(f.manualDelivered?' <span style="font-size:10px;color:var(--green);">✓ '+T('detail.confirmedmanually')+'</span>':' <span style="font-size:10px;color:var(--t3);">('+T('detail.automatic')+')</span>'))+R(T('detail.arriveddest'),f.arrived?'<strong style="color:var(--green);">✓ '+T('common.yes')+'</strong>':'<span style="color:var(--t3);">'+T('detail.notconfirmed')+'</span>')+R(T('detail.processcompleted'),f.completed?'<strong style="color:var(--green);">✓ '+T('common.yes')+'</strong>':'<span style="color:var(--t3);">'+T('common.no')+'</span>')+R(T('detail.actualarrivaltime'),f.arrivedTime?fmtD(f.arrivedTime):'—')+R(T('detail.temp.notes'),f.statusNotes?esc(f.statusNotes):'—')+S(T('detail.sec.qc'))+R(T('nf.bdamaged.label'),f.bdamaged>0?'<strong style="color:var(--red);">'+f.bdamaged+'</strong>':'0')+R(T('nf.blost.label'),f.blost>0?'<strong style="color:var(--red);">'+f.blost+'</strong>':'0')+R(T('nf.busda.label'),f.busda>0?'<strong style="color:#B45309;">'+f.busda+'</strong>':'0')+R(T('detail.usdareleased'),f.busdaReleased>0?'<strong style="color:var(--green);">'+f.busdaReleased+'</strong>':'0')+R(T('detail.usdastatus'),f.usdaFreed?'<strong style="color:var(--green);">✅ '+T('detail.usda.released')+'</strong>':(f.usdaHold?'<strong style="color:#B45309;">🛃 '+T('detail.usda.onhold')+'</strong>':'<span style="color:var(--t3);">'+T('detail.usda.none')+'</span>'))+R(T('detail.usdareleasetime'),f.usdaFreedTime?fmtD(f.usdaFreedTime):'—')+R(T('detail.qcnotes'),f.qcNotes?esc(f.qcNotes):'—')+S(T('detail.sec.claim'))+R(T('nf.claimstatus.label'),claimLabel(f.claimStatus))+R(T('detail.claimamount'),f.claimAmount>0?'<strong>'+fmt$(f.claimAmount)+'</strong>':'—')+R(T('detail.claimrecovered'),f.claimRecovered>0?'<strong style="color:var(--green);">'+fmt$(f.claimRecovered)+'</strong>':'—')+R(T('detail.claimref'),f.claimRef?esc(f.claimRef):'—')+R(T('detail.claimsubmitted'),f.claimDate?esc(f.claimDate):'—')+R(T('detail.claimdeadline'),claimDeadlineTxt(f))+R(T('detail.claimnotes'),f.claimNotes?esc(f.claimNotes):'—')+S(T('detail.sec.pod'))+R(T('detail.poddoc'),f.podUrl?'<a href="#" onclick="event.preventDefault();viewPODByFlight(\''+f.id+'\')" style="color:var(--green);font-weight:700;">📄 '+T('detail.viewdownload')+' '+esc(f.podName||'POD')+'</a>':T('detail.nopod'));
+  if(f.notes)b+=S(T('detail.sec.notes'))+R(T('detail.notes.plain'),esc(f.notes));
   document.getElementById('detail-body').innerHTML=b;
   document.getElementById('btn-del').onclick=async function(){if(confirm(T('confirm.deleteshipment'))){await deleteFlight_SP(id);closeModal('detail');toast(T('toast.deleted'),'ok');renderScreen(screen);updateBadges();}};
   document.getElementById('btn-edit').onclick=function(){closeModal('detail');openEditFlight(id);};
@@ -6651,9 +6657,9 @@ function openEditFlight(id){
   onClaimChange();
   window._lastDepartureDay = f.departureDay || null;
   window._etdIsEstimate = false; // se vuelve a marcar solo si se re-sube un AWB durante esta edición
-  if(f.podName){document.getElementById('pod-zone-txt').textContent='POD adjunto: '+f.podName; document.getElementById('pod-status').textContent='✓ POD: '+f.podName; document.getElementById('pod-status').className='upload-status ok';}
+  if(f.podName){document.getElementById('pod-zone-txt').textContent=T('pod.attached').replace('{name}',f.podName); document.getElementById('pod-status').textContent='✓ POD: '+f.podName; document.getElementById('pod-status').className='upload-status ok';}
   pendingAWB = null; // no reenviar el PDF ya guardado solo por abrir a editar
-  if(f.awbName){document.getElementById('awb-zone-txt').textContent='AWB guardado: '+f.awbName; var awbStEl=document.getElementById('awb-status'); if(awbStEl){awbStEl.textContent='✓ PDF del AWB guardado en la nube: '+f.awbName; awbStEl.className='upload-status ok'; awbStEl.style.display='block';}}
+  if(f.awbName){document.getElementById('awb-zone-txt').textContent=T('awb.saved').replace('{name}',f.awbName); var awbStEl=document.getElementById('awb-status'); if(awbStEl){awbStEl.textContent=T('awb.savedcloud').replace('{name}',f.awbName); awbStEl.className='upload-status ok'; awbStEl.style.display='block';}}
   ['tip-airline','tip-boxes','tip-cost'].forEach(function(i){var e=document.getElementById(i); if(e)e.style.display='none';});
   var rma=document.getElementById('rate-mismatch-alert'); if(rma)rma.style.display='none';
   document.getElementById('modal-new').classList.add('open');
@@ -6667,16 +6673,16 @@ function toggleHelp(){
   if(panel.style.display==='block'){ panel.style.display='none'; return; }
   var content=document.getElementById('help-content');
   var guides={
-    dashboard:'<strong>📊 Dashboard</strong><br>Tu vista de HOY.<br><br>• <strong>Buscador (arriba):</strong> escribe un AWB, vuelo o carguera y aparecen resultados al instante. Toca uno para ver su detalle.<br>• <strong>Vuelos de hoy:</strong> toca cualquiera para abrir su detalle. El botón "✓ Marcar arribo" confirma la llegada a Miami.<br>• <strong>Tarjetas de números:</strong> toca "Alertas de tarifa" para ir a los envíos afectados.<br>• <strong>Requiere tu atención:</strong> alertas de temperatura, reprogramación, USDA. El botón "✓ Cumplido" las silencia.',
-    intel:'<strong>🧠 Inteligencia</strong><br>Tu centro de negociación.<br><br>• <strong>Desempeño por carguera:</strong> compara precio y confiabilidad.<br>• <strong>Factor volumétrico:</strong> cuánto infla cada carguera el peso.<br>• <strong>Comparador $/kg:</strong> filtra por ruta para comparar limpio.<br>• <strong>Simulador de ahorro:</strong> filtra por ruta para ver cuánto ahorrarías cambiando de carguera.<br>• <strong>Histórico por ruta:</strong> usa el filtro de fechas de arriba para ver tu piso y techo de tarifa.',
-    reports:'<strong>📄 Reportes</strong><br>Para gerencia y correo.<br><br>• Elige el período y genera el reporte.<br>• Puedes enviarlo por correo o exportarlo.',
-    flights:'<strong>✈️ Vuelos</strong><br>Todos tus envíos.<br><br>• <strong>Pestañas (Todos/Tránsito/Pendiente/Entregado):</strong> filtran la lista.<br>• <strong>✈ Live:</strong> consulta el estado real del vuelo en AviationStack.<br>• <strong>✓ Marcar arribo:</strong> confirma llegada manualmente.<br>• Toca cualquier fila para ver o editar el envío.<br>• <strong>Columnas:</strong> personaliza cuáles ver con el botón "Columnas".',
-    calendar:'<strong>📅 Calendario</strong><br>Tus vuelos por fecha.<br><br>• Toca cualquier envío para abrir su detalle completo.',
-    audit:'<strong>🔍 Auditoría</strong><br>Registro de cambios.<br><br>• Cada acción (crear, editar, confirmar arribo) queda registrada con fecha y usuario.',
-    agencies:'<strong>👥 Agencias</strong><br>Directorio de cargueras.<br><br>• Guarda contacto, teléfono y email de cada una.<br>• "📊 Ver desempeño" te lleva a su análisis en Inteligencia.'
+    dashboard:T('help.dashboard'),
+    intel:T('help.intel'),
+    reports:T('help.reports'),
+    flights:T('help.flights'),
+    calendar:T('help.calendar'),
+    audit:T('help.audit'),
+    agencies:T('help.agencies')
   };
   content.innerHTML=(guides[screen]||guides.dashboard)
-    + '<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-size:11px;color:var(--t3);">💬 ¿Más dudas? Usa el asistente IA (botón verde) para preguntar sobre tus datos.</div>';
+    + '<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-size:11px;color:var(--t3);">💬 '+T('help.footer')+'</div>';
   panel.style.display='block';
 }
 
@@ -6720,7 +6726,7 @@ function flG(el,v){document.querySelectorAll('#fls-guia-tabs .ftab').forEach(fun
 
 // ══ NOTIFICATIONS ══
 function pushNotif(msg,color){var el=document.getElementById('notif-list');var item=document.createElement('div');item.className='ni-item';item.innerHTML='<div class="ni-dot" style="background:'+color+';"></div><div><div class="ni-s">'+esc(msg)+'</div><div class="ni-ts">'+nowStr()+'</div></div>';el.insertBefore(item,el.firstChild);updateBadges();}
-function clearNotifs(){document.getElementById('notif-list').innerHTML='<div class="ni-item"><div class="ni-dot" style="background:var(--t3)"></div><div class="ni-s">Sin notificaciones.</div></div>';updateBadges();}
+function clearNotifs(){document.getElementById('notif-list').innerHTML='<div class="ni-item"><div class="ni-dot" style="background:var(--t3)"></div><div class="ni-s">'+T('notif.none')+'</div></div>';updateBadges();}
 function updateBadges(){var n=document.querySelectorAll('#notif-list .ni-item').length;var nb=document.getElementById('badge-notif');nb.textContent=n;nb.style.display=n>0?'':'none';var fb=document.getElementById('badge-fl');fb.textContent=DB.flights.length;fb.style.display=DB.flights.length>0?'':'none';}
 
 // ══ SETTINGS ══
@@ -7323,6 +7329,207 @@ Object.assign(I18N.es, {
   'reprog.etachange': 'llegada {old} → {new}',
   'delay.auditnote': 'Retraso marcado a mano: {changes}',
   'delay.auditnote.reason': ' (motivo: {reason})',
+  'common.allroutes': 'Todas las rutas',
+  'scorecard.noagency': 'Sin carguera',
+  'scorecard.nocommodity': 'Sin definir',
+  'scorecard.noairline': 'Sin aerolínea',
+  'scorecard.dim.agency': 'Carguera',
+  'scorecard.dim.commodity': 'Tipo Guía',
+  'scorecard.dim.airline': 'Aerolínea',
+  'scorecard.partner.airlines': 'Aerolíneas que usa',
+  'scorecard.partner.forwarders': 'Cargueras que la usan',
+  'scorecard.tab.airline': 'Por Aerolínea',
+  'scorecard.tab.agency': 'Por Carguera',
+  'scorecard.tab.commodity': 'Por Tipo Guía',
+  'scorecard.empty': 'Registra vuelos con {dim} y tarifa para ver el desempeño comparativo.',
+  'scorecard.routewarning': 'Estas filas no comparten ninguna ruta entre sí — la "Tarifa prom." puede reflejar el puerto de origen, no cuál es realmente más barata.',
+  'scorecard.routewarning.link': 'Elegí una ruta específica arriba para comparar en igualdad de condiciones, o usá el {link} de más abajo, que ya filtra por ruta.',
+  'scorecard.costcompare.link': 'Comparador $/kg real',
+  'scorecard.explain.intro': 'El puntaje combina <strong>precio (40%)</strong>, daños (25%), pérdidas (20%) y demoras (15%).',
+  'scorecard.explain.agency': 'Evalúa a tus <strong>cargueras</strong>: quién te consigue mejor precio y menos problemas.',
+  'scorecard.explain.commodity': 'Compara por <strong>tipo de guía</strong>: útil para ver si LINEA RELEASE realmente tiene menos daños, demoras o reprogramaciones que CONSOL u OWN GUIDE.',
+  'scorecard.explain.airline': 'Evalúa a las <strong>aerolíneas</strong>: una barata que daña mucha carga puede salir más cara.',
+  'scorecard.explain.schedule': '<strong>Salida/llegada típica</strong> = promedio de tus vuelos registrados en cada ruta (hora local de salida, hora de llegada en Miami) — no es el horario oficial publicado por la aerolínea, y con pocos vuelos puede no ser representativo todavía.',
+  'scorecard.col.score': 'Puntaje',
+  'scorecard.col.flights': 'Vuelos',
+  'scorecard.col.boxes': 'Cajas',
+  'scorecard.col.avgrate': 'Tarifa prom.',
+  'scorecard.col.dmgpct': '% Dañadas',
+  'scorecard.col.lostpct': '% Perdidas',
+  'scorecard.col.delaypct': '% Demoras',
+  'scorecard.col.reprogpct': '% Reprog.',
+  'scorecard.col.etdtypical': 'Salida típica',
+  'scorecard.col.etatypical': 'Llegada típica (MIA)',
+  'scorecard.col.transit': 'Tránsito prom.',
+  'scorecard.reprogpct.title': 'Envíos que la carguera reprogramó tras confirmar',
+  'scorecard.etdtypical.title': 'Hora local del puerto de origen',
+  'scorecard.etatypical.title': 'Hora de Miami',
+  'scorecard.bestoverall': 'Mejor en conjunto',
+  'scorecard.pts': 'pts',
+  'scorecard.cheapest': 'Más económica',
+  'scorecard.onlyone': 'Con una sola {dim} registrada el puntaje es referencial. Registra más para comparar.',
+  'routehist.empty': 'Sin vuelos con ruta y tarifa en el rango de fechas elegido.',
+  'routehist.trend.up': 'subiendo ${amt}',
+  'routehist.trend.down': 'bajando ${amt}',
+  'routehist.trend.stable': 'estable',
+  'routehist.bestrate': 'Tu mejor tarifa',
+  'routehist.average': 'Promedio',
+  'routehist.flightscount': '{n} vuelos',
+  'routehist.worstrate': 'Peor tarifa',
+  'routehist.dontaccept': 'no aceptes esto',
+  'routehist.tip': 'En {route} tu mejor tarifa fue {min} con {carrier}. Pagas {avg} en promedio — hay margen de {margin} para negociar.',
+  'volchart.empty': 'Registra vuelos con puerto de origen y cajas para ver el volumen.',
+  'volchart.gran.day': 'día a día',
+  'volchart.gran.week': 'semana a semana',
+  'volchart.gran.month': 'mes a mes',
+  'volchart.sub': 'una línea por puerto, {gran} — ve de dónde crece tu carga',
+  'cal.months.short': 'Ene|Feb|Mar|Abr|May|Jun|Jul|Ago|Sep|Oct|Nov|Dic',
+  'volfactor.empty': 'Registra vuelos con peso bruto y peso facturable para ver el factor volumétrico de cada carguera.',
+  'volfactor.explain': 'El factor volumétrico es cuánto <strong>infla cada carguera el peso</strong> que te cobra (facturable ÷ bruto). Es <strong>negociable</strong> y no depende de la temporada. Menor = mejor para ti.',
+  'volfactor.col.factor': 'Factor',
+  'volfactor.col.range': 'Rango',
+  'volfactor.col.stability': 'Estabilidad',
+  'volfactor.stability.fixed': 'Fija (factor fijo)',
+  'volfactor.stability.lowvar': 'Poco variable',
+  'volfactor.stability.variable': 'Variable (mide por caja)',
+  'volfactor.weight': 'peso',
+  'volfactor.tip': '{best} infla el peso {diff}% menos que {worst}.',
+  'volfactor.tip2': 'Sobre la misma carga física, cada envío con {worst} te factura kilos que no existen. <strong>Esto es negociable: pide su divisor volumétrico.</strong>',
+  'costcmp.empty': 'Sin datos para ese filtro. Registra vuelos con peso bruto y total pagado.',
+  'costcmp.explain': 'Compara en <strong>$/kg real</strong> (total ÷ peso bruto) entre cargueras. Filtra por ruta para no mezclar puertos con tarifas distintas.',
+  'costcmp.col.perkgreal': '$/kg real',
+  'costcmp.col.perkgcharge': '$/kg facturable',
+  'costcmp.tip': 'Con este filtro, {best} es {pct}% más barata por kg real que {worst}.',
+  'sim.empty': 'Sin datos para esa ruta. Registra vuelos con peso bruto y total pagado.',
+  'sim.explain': 'Escribe un volumen de carga y compara cuánto costaría con cada carguera (según su $/kg real histórico). Filtra por ruta — las tarifas cambian de puerto a puerto.',
+  'sim.grossweight': 'Peso bruto (kg)',
+  'sim.col.estcost': 'Costo estimado',
+  'sim.col.vsbest': 'vs. mejor',
+  'sim.savetip': 'Eligiendo {best} sobre {worst}, ahorras {save} en {kg} kg.',
+  'detail.coldchain': 'Cadena de frío',
+  'detail.temp.origin': 'Temp. en origen',
+  'detail.temp.miami': 'Temp. en Miami (llegada)',
+  'detail.temp.saferange': 'Rango seguro',
+  'detail.temp.notes': 'Observaciones',
+  'detail.temp.alert': 'Alerta',
+  'detail.temp.attended': 'Atendida',
+  'detail.temp.pending': 'Pendiente de atender',
+  'seasons.empty': 'Sin temporadas definidas. Agrega al menos una.',
+  'seasons.name.ph': 'Nombre',
+  'seasons.from.title': 'Desde (día/mes)',
+  'seasons.to.title': 'Hasta (día/mes)',
+  'seasons.note': 'El año no importa, solo el día y mes. Se aplica todos los años.',
+  'seasons.newlabel': 'Nueva temporada',
+  'detail.claim.overdue': 'VENCIDO',
+  'detail.claim.daysleft': 'quedan {n} días',
+  'boxdiff.exact': 'exacto',
+  'boxdiff.missing': 'faltan {n}',
+  'boxdiff.extra': 'sobran {n}',
+  'arrival.arrived': 'Arribó',
+  'arrival.inferred': 'Arribó ~',
+  'arrival.inferred.title': 'Arribo inferido: despegó y la hora de llegada ya pasó ({when}). La aerolínea no reporta el aterrizaje — confirma con MAS Customs.',
+  'arrival.confirm': 'Confirmar',
+  'arrival.confirm.title': 'Confirmar llegada real (MAS Customs ya avisó)',
+  'arrival.markmanual': 'Marcar arribo',
+  'arrival.markmanual.title': 'Marcar como arribado a Miami (confirmación manual)',
+  'arrival.enroute': 'En ruta',
+  'arrival.canceled': 'Cancelado',
+  'arrival.scheduled': 'Programado',
+  'arrival.notracking.title': 'Sin rastreo — agrega AviationStack API Key en Configuración',
+  'detail.reprogs': 'Reprogramaciones ({n})',
+  'detail.reprogs.manual': 'manual',
+  'detail.reprogs.reason': 'Motivo',
+  'detail.titlefallback': 'Vuelo',
+  'detail.titlesuffix': 'Detalle',
+  'detail.sec.flight': 'VUELO',
+  'detail.departs.day': 'sale día {d}',
+  'detail.route': 'Ruta',
+  'detail.priority': 'Prioridad',
+  'detail.createdby': 'Creado por',
+  'detail.modified': 'Modificado',
+  'detail.sec.agency': 'AGENCIA Y GUÍA AÉREA',
+  'detail.agency.forwarder': 'Agencia de carga',
+  'detail.contact': 'Contacto',
+  'detail.phone': 'Teléfono',
+  'detail.awbpdf': 'PDF del AWB',
+  'detail.viewdownload': 'Ver/Descargar',
+  'detail.notsaved': 'No guardado',
+  'detail.sec.boxcount': 'CONTEO DE CAJAS',
+  'detail.boxmissing': 'Cajas faltantes/excedentes',
+  'detail.confstatus': 'Estado conf.',
+  'detail.sec.cargo': 'CARGA',
+  'detail.grossweight': 'Peso bruto',
+  'detail.chargeableweight': 'Peso facturable',
+  'detail.fbe': 'FBE (Full Boxes)',
+  'detail.boxesequiv': 'cajas equiv.',
+  'detail.cargotype': 'Tipo de carga',
+  'detail.handling': 'Manejo',
+  'detail.waybilltype': 'Tipo de guía',
+  'detail.hscode': 'Código HS',
+  'detail.sec.financial': 'FINANCIEROS AWB',
+  'detail.ratebase': 'Tarifa base/kg',
+  'detail.rateeffective': 'Tarifa efectiva/kg (base+MYC+ESC)',
+  'detail.wcharge': 'Cargo peso',
+  'detail.others.agent': 'Otros (agente)',
+  'detail.others.carrier': 'Otros (carrier)',
+  'detail.totalprepaid': 'TOTAL PREPAGADO',
+  'detail.totalcollect': 'Total cobrar',
+  'detail.sec.shipper': 'REMITENTE Y CONSIGNATARIO',
+  'detail.shipper': 'Remitente',
+  'detail.sec.statusconfirm': 'CONFIRMACIÓN DE ESTADO',
+  'detail.currentstatus': 'Estado actual',
+  'detail.confirmedmanually': 'confirmado manualmente',
+  'detail.automatic': 'automático',
+  'detail.arriveddest': 'Llegó a destino',
+  'detail.notconfirmed': 'No confirmado',
+  'detail.processcompleted': 'Proceso terminado',
+  'detail.actualarrivaltime': 'Hora llegada real',
+  'detail.sec.qc': 'CONTROL DE CALIDAD Y USDA',
+  'detail.usdareleased': 'Cajas liberadas USDA',
+  'detail.usdastatus': 'Estado USDA',
+  'detail.usda.released': 'Liberado',
+  'detail.usda.onhold': 'En hold',
+  'detail.usda.none': 'Sin retención',
+  'detail.usdareleasetime': 'Hora liberación USDA',
+  'detail.qcnotes': 'Observaciones calidad',
+  'detail.sec.claim': 'RECLAMO A LA AEROLÍNEA',
+  'detail.claimamount': 'Monto reclamado',
+  'detail.claimrecovered': 'Monto recuperado',
+  'detail.claimref': 'N° de reclamo',
+  'detail.claimsubmitted': 'Presentado',
+  'detail.claimdeadline': 'Fecha límite',
+  'detail.claimnotes': 'Notas del reclamo',
+  'detail.sec.pod': 'PRUEBA DE ENTREGA (POD)',
+  'detail.poddoc': 'Documento POD',
+  'detail.nopod': 'Sin POD adjunto',
+  'detail.sec.notes': 'NOTAS',
+  'detail.notes.plain': 'Notas',
+  'pod.processing': 'Procesando {name}…',
+  'pod.toobig': '⚠ El PDF pesa {kb} KB (máx 1500 KB). Comprímelo o sube una foto.',
+  'pod.clicktoupload': 'Clic para subir POD (foto o PDF)',
+  'pod.nospace': '⚠ Sin espacio (usando {kb} KB). Exporta un respaldo y libera PODs en Configuración.',
+  'pod.ready.compressed': '✓ POD listo: {name} (comprimido de {orig} KB a {final} KB)',
+  'pod.ready': '✓ POD listo: {name} ({final} KB)',
+  'pod.attached': 'POD adjunto: {name}',
+  'pod.processerror': '⚠ No se pudo procesar el archivo: {msg}',
+  'awb.saved': 'AWB guardado: {name}',
+  'awb.savedcloud': '✓ PDF del AWB guardado en la nube: {name}',
+  'awb.extracting': 'Extrayendo texto del PDF (gratis, sin IA)…',
+  'awb.onlypdf': '⚠ Solo se pueden leer archivos PDF. Si tienes el AWB en imagen, pide el PDF a la agencia o ingresa los datos manualmente.',
+  'awb.toobig': 'el PDF pesa {kb} KB y no se guardó en la nube (máx 1500 KB) — los datos extraídos sí se guardan',
+  'awb.nospace': 'sin espacio para guardar el PDF en la nube (libera espacio en Configuración) — los datos extraídos sí se guardan',
+  'awb.savedok': 'PDF guardado en la nube ✓',
+  'awb.daydetected': 'Día de salida detectado del número de vuelo: día {d}. Se sugirió el ETD — ajusta la hora exacta si es necesario.',
+  'awb.agencydetected': 'Agencia detectada en el PDF: "{agency}" — selecciónala en el campo de arriba si ya existe, o créala en Agencias.',
+  'awb.fieldsextracted': '{n} campos extraídos gratis desde {name} (sin costo de IA)',
+  'awb.uploaded': 'AWB cargado: {name}',
+  'awb.nofieldsdetected': '⚠ No se detectaron campos automáticamente. El formato puede ser diferente — completa manualmente, o usa Claude IA (Configuración) para PDFs complejos.',
+  'awb.readerror': 'No se pudo leer el PDF — completa los campos manualmente. ({err})',
+  'notif.none': 'Sin notificaciones.',
+  'notif.welcome': 'Bienvenido a TrackFlow Air — Jet Fresh Flowers Distributors.',
+  'common.now': 'Ahora',
+  'common.system': 'Sistema',
+  'audit.manualarrival': 'Arribo marcado manualmente (botón en columna)',
   'asst.title': 'Asistente IA de Carga — Claude',
   'asst.subtitle': 'Conversación completa · Datos en tiempo real',
   'asst.ph': 'Pregunta sobre vuelos, costos, agencias, códigos HS, cumplimiento…',
@@ -7424,6 +7631,167 @@ Object.assign(I18N.es, {
   'set.backup.purgeawbs': '🗑 Liberar espacio (borrar PDF de AWB guardados)',
   'set.savedagencies': 'Agencias guardadas',
   'set.noagenciesyet': 'Sin agencias aún.',
+  'rep.period.range': 'del {from} al {to}',
+  'rep.period.since': 'desde {from}',
+  'rep.period.until': 'hasta {to}',
+  'rep.period.all': 'todo el histórico',
+  'rep.noshipments': 'No hay envíos registrados en el período elegido ({period}). Registra vuelos con fecha ETD dentro del rango, o ajusta las fechas de arriba.',
+  'rep.period.label': 'Período',
+  'rep.generated': 'Generado',
+  'rep.card.awbs': 'AWBs / Envíos',
+  'rep.card.awbs.sub': '{n} guías',
+  'rep.card.boxessent': 'Cajas enviadas',
+  'rep.card.boxessent.sub': '{n} confirmadas',
+  'rep.card.totalfbe': 'Total FBE',
+  'rep.card.totalfbe.sub': 'cajas equivalentes',
+  'rep.card.confrate': 'Tasa confirmación',
+  'rep.card.totalcost': 'Costo total',
+  'rep.card.totalcost.sub': 'AWB pagados',
+  'rep.card.avgrate': 'Tarifa promedio',
+  'rep.card.avgrate.sub': 'por kg',
+  'rep.sec.incidents': 'Incidencias',
+  'rep.card.damaged': 'Dañadas',
+  'rep.card.lost': 'Perdidas',
+  'rep.card.lost.sub': 'por aerolínea',
+  'rep.card.usdahold': 'Hold USDA',
+  'rep.card.usdahold.sub': '{n} liberadas',
+  'rep.card.delayed': 'Demorados',
+  'rep.sec.claims': 'Reclamos a aerolíneas',
+  'rep.card.claimed': 'Reclamado',
+  'rep.card.recovered': 'Recuperado',
+  'rep.card.pendingcollect': 'Por cobrar',
+  'rep.card.open': 'Abiertos',
+  'rep.card.open.sub': 'en gestión',
+  'rep.sec.byairline': 'Desglose por aerolínea',
+  'rep.sec.byport': 'AWBs por puerto de origen',
+  'rep.copy.title': 'REPORTE TRACKFLOW AIR — Jet Fresh Flowers Distributors',
+  'rep.copy.summary': 'RESUMEN',
+  'rep.copy.confirmed': 'Confirmadas',
+  'rep.copy.totalfbe': 'Total FBE (Full Boxes)',
+  'rep.copy.boxesdamaged': 'Cajas dañadas',
+  'rep.copy.boxeslost': 'Cajas perdidas por aerolínea',
+  'rep.copy.boxesusda': 'Cajas en hold USDA',
+  'rep.copy.released': 'liberadas',
+  'rep.copy.openclaims': 'Reclamos abiertos',
+  'today.flights.singular': 'vuelo',
+  'today.flights.plural': 'vuelos',
+  'today.noeta': 'Sin ETA',
+  'today.arrives': 'Llega',
+  'ratealert.actual': 'Tarifa real',
+  'ratealert.vsexpected': 'vs Esperada',
+  'ratealert.diff': 'Dif',
+  'dashchart.coldchain.empty': 'Sin registros de temperatura en los vuelos de hoy.',
+  'dashchart.coldchain.range': 'rango {min}–{max}°C',
+  'agencies.viewperf': 'Ver desempeño',
+  'problems.unconfirmed': 'sin confirmar',
+  'problems.partialconfirm': 'confirmación parcial',
+  'problems.lost': 'perdidas',
+  'problems.damaged': 'dañadas',
+  'problems.usdahold': 'hold USDA',
+  'problems.reprogrammed': 'reprogramado',
+  'problems.temperature': 'temperatura',
+  'problems.ratemismatch': 'tarifa ≠ esperada',
+  'problems.none': 'Ningún envío con problemas pendientes. Todo bajo control.',
+  'settings.storage.used': 'Espacio usado',
+  'settings.storage.of': 'de',
+  'settings.storage.podsattached': 'POD adjuntos',
+  'settings.storage.awbssaved': 'PDF de AWB guardados',
+  'settings.storage.freeup': 'Conviene liberar espacio (los datos ya están a salvo en Supabase)',
+  'settings.backup.none': 'Sin copia .json exportada todavía (opcional)',
+  'settings.backup.today': 'Último respaldo: hoy ✓',
+  'settings.backup.daysago.singular': 'Último respaldo: hace {n} día',
+  'settings.backup.daysago.plural': 'Último respaldo: hace {n} días',
+  'live.nodata': 'Sin datos de estado para este vuelo.',
+  'live.mismatch': 'El vuelo en vivo aterriza en {arr}, no en {dest} (tu destino). Puede ser otro tramo del mismo número.',
+  'live.st.arrived': 'ARRIBÓ A DESTINO',
+  'live.st.enroute': 'EN RUTA (volando)',
+  'live.st.departed': 'DESPEGÓ',
+  'live.st.expected': 'PROGRAMADO',
+  'live.st.delayed': 'DEMORADO',
+  'live.st.canceled': 'CANCELADO',
+  'live.st.diverted': 'DESVIADO',
+  'live.st.unknown': 'ESTADO DESCONOCIDO',
+  'live.st.arrivedinferred': 'ARRIBADO (inferido)',
+  'live.inferred.howtitle': 'Cómo se determinó',
+  'live.inferred.how': 'el vuelo despegó y su hora de llegada pasó{hrs}, pero la aerolínea no reportó el aterrizaje (muy común en carga — el despegue se registra, el arribo no).',
+  'live.inferred.hoursago': ' hace {h}h',
+  'live.inferred.conclusion': 'Se considera arribado. <strong>MAS Customs puede confirmar la liberación.</strong>',
+  'live.stale.title': 'Dato posiblemente desactualizado',
+  'live.stale.body': 'El vuelo debió llegar hace {hrs} horas pero la aerolínea aún no reporta el aterrizaje.',
+  'live.stale.confirm': 'Confirma manualmente con MAS Customs y marca la llegada en el formulario.',
+  'live.realstatus': 'Estado REAL (AviationStack)',
+  'live.depscheduled': 'Salida programada',
+  'live.depactual': 'Salida real',
+  'live.arrscheduled': 'Llegada programada',
+  'live.arrestimated': 'Llegada estimada',
+  'live.arractual': 'LLEGADA REAL',
+  'live.inferredtag': 'inferida',
+  'live.notlandedyet': 'Aún no aterriza',
+  'live.terminal': 'Terminal',
+  'live.querytime': 'Dato consultado',
+  'privacy.full.html': '<strong>⚠ Se envían a Groq:</strong> números de AWB, <strong>tarifas y costos</strong>, nombres de agencias y consignatarios, nombres de tu equipo, y las notas de calidad/estado (texto libre).<br><br>Tus tarifas negociadas son información comercial sensible. Considera el modo Anónimo si eso te preocupa.',
+  'privacy.anon.html': '<strong>✓ Se ocultan:</strong> AWB (pasa a "Envío 1, 2…"), números de vuelo, nombres de agencias ("Agencia A"), consignatarios ("Consignatario 1"), nombres del equipo ("Usuario 1") y todas las notas de texto libre.<br><br><strong>Se mantienen:</strong> aerolíneas, rutas, cajas, tarifas, estados e incidencias — la IA sigue siendo útil para análisis operativo.',
+  'privacy.off.html': '<strong>✓ No sale ningún dato.</strong> La búsqueda IA y el asistente quedan desactivados.<br><br>Todo lo demás sigue funcionando: extracción de AWB, reportes, gráficos, proyección de tendencia, calendario, correos y alertas. Solo se pierde la interpretación en lenguaje natural.',
+  'privacy.offpayload': '(No se envía nada — la IA está desactivada.)',
+  'privacy.payload.title': 'Datos que se enviarían a Groq',
+  'privacy.payload.intro': 'Este es el texto literal que acompaña a cada consulta de IA. Cambia el nivel de privacidad para ver la diferencia.',
+  'help.dashboard': '<strong>📊 Dashboard</strong><br>Tu vista de HOY.<br><br>• <strong>Buscador (arriba):</strong> escribe un AWB, vuelo o carguera y aparecen resultados al instante. Toca uno para ver su detalle.<br>• <strong>Vuelos de hoy:</strong> toca cualquiera para abrir su detalle. El botón "✓ Marcar arribo" confirma la llegada a Miami.<br>• <strong>Tarjetas de números:</strong> toca "Alertas de tarifa" para ir a los envíos afectados.<br>• <strong>Requiere tu atención:</strong> alertas de temperatura, reprogramación, USDA. El botón "✓ Cumplido" las silencia.',
+  'help.intel': '<strong>🧠 Inteligencia</strong><br>Tu centro de negociación.<br><br>• <strong>Desempeño por carguera:</strong> compara precio y confiabilidad.<br>• <strong>Factor volumétrico:</strong> cuánto infla cada carguera el peso.<br>• <strong>Comparador $/kg:</strong> filtra por ruta para comparar limpio.<br>• <strong>Simulador de ahorro:</strong> filtra por ruta para ver cuánto ahorrarías cambiando de carguera.<br>• <strong>Histórico por ruta:</strong> usa el filtro de fechas de arriba para ver tu piso y techo de tarifa.',
+  'help.reports': '<strong>📄 Reportes</strong><br>Para gerencia y correo.<br><br>• Elige el período y genera el reporte.<br>• Puedes enviarlo por correo o exportarlo.',
+  'help.flights': '<strong>✈️ Vuelos</strong><br>Todos tus envíos.<br><br>• <strong>Pestañas (Todos/Tránsito/Pendiente/Entregado):</strong> filtran la lista.<br>• <strong>✈ Live:</strong> consulta el estado real del vuelo en AviationStack.<br>• <strong>✓ Marcar arribo:</strong> confirma llegada manualmente.<br>• Toca cualquier fila para ver o editar el envío.<br>• <strong>Columnas:</strong> personaliza cuáles ver con el botón "Columnas".',
+  'help.calendar': '<strong>📅 Calendario</strong><br>Tus vuelos por fecha.<br><br>• Toca cualquier envío para abrir su detalle completo.',
+  'help.audit': '<strong>🔍 Auditoría</strong><br>Registro de cambios.<br><br>• Cada acción (crear, editar, confirmar arribo) queda registrada con fecha y usuario.',
+  'help.agencies': '<strong>👥 Agencias</strong><br>Directorio de cargueras.<br><br>• Guarda contacto, teléfono y email de cada una.<br>• "📊 Ver desempeño" te lleva a su análisis en Inteligencia.',
+  'help.footer': '¿Más dudas? Usa el asistente IA (botón verde) para preguntar sobre tus datos.',
+  'sync.loading': 'Cargando datos…',
+  'sync.sessionactive': 'Sesión activa ✓',
+  'sync.nospace': 'SIN ESPACIO',
+  'sync.dataloaded': 'Datos cargados ✓',
+  'sync.noconnection': 'Sin conexión a la base de datos',
+  'sync.saved': 'Guardado ✓',
+  'sync.saveerror': 'Error al guardar',
+  'storagealert.title': 'ALMACENAMIENTO LLENO — tus últimos cambios NO se guardaron.',
+  'storagealert.body': 'El navegador solo permite ~5 MB. Las fotos de POD y los PDF de AWB son lo que más ocupa.',
+  'storagealert.exportnow': 'Exportar respaldo ahora',
+  'storagealert.deletepods': 'Borrar PODs',
+  'storagealert.deleteawbs': 'Borrar PDF de AWB',
+  'scanusage.estimate': 'Estimado con {n} vuelos/mes',
+  'scanusage.callspermonth': '{n} consultas/mes',
+  'scanusage.noflightsyet': 'sin vuelos aún; 77 es una operación típica',
+  'scanusage.freeplan': 'Plan gratuito AviationStack',
+  'scanusage.callsperlabel': 'consultas/mes',
+  'scanusage.oflimit': 'del límite',
+  'scanusage.exceeds': 'Excede el plan gratuito (100/mes). A esta frecuencia el gratis alcanza para ~<strong>{n} vuelos/mes</strong>. El gratuito sirve para PROBAR; para uso continuo necesitarás un plan de pago de AviationStack.',
+  'scanusage.fits': 'Cabe en el plan gratuito (alcanza para ~{n} vuelos/mes a esta frecuencia).',
+  'live.err.auth': 'La API Key de AviationStack no es válida. Revísala en Configuración.',
+  'live.err.limit': 'Se alcanzó el límite mensual de consultas de AviationStack (100/mes en el plan gratuito). El estado de arriba se calcula por horario.',
+  'live.err.ratelimit': 'AviationStack recibió muchas consultas seguidas. Espera unos segundos y vuelve a tocar "Live". El estado de arriba se calcula por horario mientras tanto.',
+  'live.err.mixed': 'El plan gratuito de AviationStack usa conexión insegura (http) y el navegador la bloquea en un sitio https. Para rastreo en vivo necesitas el plan de pago de AviationStack (que da https), o abrir la app en http. El estado de arriba se calcula por horario.',
+  'live.err.notfound': 'AviationStack no tiene el vuelo {num} con la fecha y ruta exactas de este envío. Por seguridad no se muestra ningún dato que no coincida (evita mostrar un vuelo de otro día). El estado de arriba es la estimación por horario.',
+  'live.err.api': 'AviationStack devolvió un error al consultar. El estado de arriba se calcula por horario.',
+  'live.err.generic': 'No se pudo consultar AviationStack en este momento (error: {code}).',
+  'live.err.network': 'Revisa tu conexión a internet e intenta de nuevo.',
+  'live.err.busy': 'El servicio puede estar temporalmente saturado o el vuelo no está cubierto para esta fecha. Intenta de nuevo en unos minutos.',
+  'live.err.scheduleest': 'El estado de arriba se calcula por horario.',
+  'claimtip.suggestion': 'Sugerencia: {n} cajas afectadas × ${perbox}/caja ≈ ${total} a reclamar.',
+  'claimtip.affected': '{n} cajas afectadas — registra el monto a reclamar a la aerolínea.',
+  'claimtip.recovered': 'Recuperado ${amt}.',
+  'claimtip.partialrecovery': 'Recuperación parcial: ${rec} de ${amt} (falta ${missing}).',
+  'claimtip.overdue': 'La fecha límite del reclamo YA VENCIÓ.',
+  'claimtip.daysleft': 'Quedan {n} días para el límite del reclamo.',
+  'calcqc.damaged.singular': 'dañada',
+  'calcqc.damaged.plural': 'dañadas',
+  'calcqc.lost.singular': 'perdida por aerolínea',
+  'calcqc.lost.plural': 'perdidas por aerolínea',
+  'calcqc.usdahold': 'en hold USDA',
+  'calcqc.intro': 'Incidencias registradas:',
+  'airlinetip.found': 'IA: Aerolínea encontrada — {al}. Toca para rellenar.',
+  'urgent.panel.title': 'Requiere tu atención',
+  'dash.ai.placeholder': 'Pregúntame sobre tus vuelos, agencias, guías AWB, costos o estado de carga.',
+  'intel.datecount.filtered': '{n} de {total} vuelos en el rango elegido',
+  'intel.datecount.all': '{total} vuelos · todo el histórico',
+  'tz.plusday': '+1 día',
+  'tz.minusday': '−1 día',
   /*I18N_ES_END*/
 });
 Object.assign(I18N.en, {
@@ -7939,6 +8307,207 @@ Object.assign(I18N.en, {
   'reprog.etachange': 'arrival {old} → {new}',
   'delay.auditnote': 'Delay manually marked: {changes}',
   'delay.auditnote.reason': ' (reason: {reason})',
+  'common.allroutes': 'All routes',
+  'scorecard.noagency': 'No forwarder',
+  'scorecard.nocommodity': 'Undefined',
+  'scorecard.noairline': 'No airline',
+  'scorecard.dim.agency': 'Forwarder',
+  'scorecard.dim.commodity': 'Waybill Type',
+  'scorecard.dim.airline': 'Airline',
+  'scorecard.partner.airlines': 'Airlines used',
+  'scorecard.partner.forwarders': 'Forwarders using it',
+  'scorecard.tab.airline': 'By Airline',
+  'scorecard.tab.agency': 'By Forwarder',
+  'scorecard.tab.commodity': 'By Waybill Type',
+  'scorecard.empty': 'Record flights with {dim} and rate to see comparative performance.',
+  'scorecard.routewarning': 'These rows don\'t share any route with each other — "Avg rate" may reflect the origin port, not who\'s actually cheaper.',
+  'scorecard.routewarning.link': 'Pick a specific route above to compare on equal footing, or use the {link} below, which already filters by route.',
+  'scorecard.costcompare.link': 'Real $/kg Comparison',
+  'scorecard.explain.intro': 'The score combines <strong>price (40%)</strong>, damage (25%), losses (20%) and delays (15%).',
+  'scorecard.explain.agency': 'Evaluates your <strong>forwarders</strong>: who gets you the best price with fewer problems.',
+  'scorecard.explain.commodity': 'Compares by <strong>waybill type</strong>: useful to see whether LINEA RELEASE really has fewer damages, delays or reschedules than CONSOL or OWN GUIDE.',
+  'scorecard.explain.airline': 'Evaluates <strong>airlines</strong>: a cheap one that damages a lot of cargo can end up costing more.',
+  'scorecard.explain.schedule': '<strong>Typical departure/arrival</strong> = average of your recorded flights on each route (local departure time, Miami arrival time) — not the airline\'s official published schedule, and with few flights it may not be representative yet.',
+  'scorecard.col.score': 'Score',
+  'scorecard.col.flights': 'Flights',
+  'scorecard.col.boxes': 'Boxes',
+  'scorecard.col.avgrate': 'Avg Rate',
+  'scorecard.col.dmgpct': '% Damaged',
+  'scorecard.col.lostpct': '% Lost',
+  'scorecard.col.delaypct': '% Delayed',
+  'scorecard.col.reprogpct': '% Resched.',
+  'scorecard.col.etdtypical': 'Typical Departure',
+  'scorecard.col.etatypical': 'Typical Arrival (MIA)',
+  'scorecard.col.transit': 'Avg Transit',
+  'scorecard.reprogpct.title': 'Shipments the forwarder rescheduled after confirming',
+  'scorecard.etdtypical.title': 'Local time at the origin port',
+  'scorecard.etatypical.title': 'Miami time',
+  'scorecard.bestoverall': 'Best overall',
+  'scorecard.pts': 'pts',
+  'scorecard.cheapest': 'Cheapest',
+  'scorecard.onlyone': 'With only one {dim} recorded, the score is just a reference. Record more to compare.',
+  'routehist.empty': 'No flights with route and rate in the selected date range.',
+  'routehist.trend.up': 'rising ${amt}',
+  'routehist.trend.down': 'falling ${amt}',
+  'routehist.trend.stable': 'stable',
+  'routehist.bestrate': 'Your best rate',
+  'routehist.average': 'Average',
+  'routehist.flightscount': '{n} flights',
+  'routehist.worstrate': 'Worst rate',
+  'routehist.dontaccept': "don't accept this",
+  'routehist.tip': 'On {route} your best rate was {min} with {carrier}. You\'re paying {avg} on average — there\'s a margin of {margin} to negotiate.',
+  'volchart.empty': 'Record flights with origin port and boxes to see volume.',
+  'volchart.gran.day': 'day by day',
+  'volchart.gran.week': 'week by week',
+  'volchart.gran.month': 'month by month',
+  'volchart.sub': 'one line per port, {gran} — see where your cargo is growing',
+  'cal.months.short': 'Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec',
+  'volfactor.empty': 'Record flights with gross weight and chargeable weight to see each forwarder\'s volumetric factor.',
+  'volfactor.explain': 'The volumetric factor is how much <strong>each forwarder inflates the weight</strong> it charges you (chargeable ÷ gross). It\'s <strong>negotiable</strong> and doesn\'t depend on the season. Lower = better for you.',
+  'volfactor.col.factor': 'Factor',
+  'volfactor.col.range': 'Range',
+  'volfactor.col.stability': 'Stability',
+  'volfactor.stability.fixed': 'Fixed (flat factor)',
+  'volfactor.stability.lowvar': 'Low variability',
+  'volfactor.stability.variable': 'Variable (measures per box)',
+  'volfactor.weight': 'weight',
+  'volfactor.tip': '{best} inflates weight {diff}% less than {worst}.',
+  'volfactor.tip2': 'On the same physical cargo, every shipment with {worst} bills you kilos that don\'t exist. <strong>This is negotiable: ask for their volumetric divisor.</strong>',
+  'costcmp.empty': 'No data for that filter. Record flights with gross weight and total paid.',
+  'costcmp.explain': 'Compares <strong>real $/kg</strong> (total ÷ gross weight) across forwarders. Filter by route to avoid mixing ports with different rates.',
+  'costcmp.col.perkgreal': 'Real $/kg',
+  'costcmp.col.perkgcharge': 'Chargeable $/kg',
+  'costcmp.tip': 'With this filter, {best} is {pct}% cheaper per real kg than {worst}.',
+  'sim.empty': 'No data for that route. Record flights with gross weight and total paid.',
+  'sim.explain': 'Enter a cargo volume and compare what it would cost with each forwarder (based on their historical real $/kg). Filter by route — rates change from port to port.',
+  'sim.grossweight': 'Gross weight (kg)',
+  'sim.col.estcost': 'Estimated cost',
+  'sim.col.vsbest': 'vs. best',
+  'sim.savetip': 'Choosing {best} over {worst}, you save {save} on {kg} kg.',
+  'detail.coldchain': 'Cold Chain',
+  'detail.temp.origin': 'Temp. at origin',
+  'detail.temp.miami': 'Temp. at Miami (arrival)',
+  'detail.temp.saferange': 'Safe range',
+  'detail.temp.notes': 'Notes',
+  'detail.temp.alert': 'Alert',
+  'detail.temp.attended': 'Handled',
+  'detail.temp.pending': 'Pending attention',
+  'seasons.empty': 'No seasons defined. Add at least one.',
+  'seasons.name.ph': 'Name',
+  'seasons.from.title': 'From (day/month)',
+  'seasons.to.title': 'To (day/month)',
+  'seasons.note': 'The year doesn\'t matter, only the day and month. Applies every year.',
+  'seasons.newlabel': 'New season',
+  'detail.claim.overdue': 'OVERDUE',
+  'detail.claim.daysleft': '{n} days left',
+  'boxdiff.exact': 'exact',
+  'boxdiff.missing': '{n} missing',
+  'boxdiff.extra': '{n} extra',
+  'arrival.arrived': 'Arrived',
+  'arrival.inferred': 'Arrived ~',
+  'arrival.inferred.title': 'Inferred arrival: it departed and the arrival time has passed ({when}). The airline isn\'t reporting the landing — confirm with MAS Customs.',
+  'arrival.confirm': 'Confirm',
+  'arrival.confirm.title': 'Confirm actual arrival (MAS Customs already notified)',
+  'arrival.markmanual': 'Mark arrived',
+  'arrival.markmanual.title': 'Mark as arrived in Miami (manual confirmation)',
+  'arrival.enroute': 'En route',
+  'arrival.canceled': 'Canceled',
+  'arrival.scheduled': 'Scheduled',
+  'arrival.notracking.title': 'No tracking — add an AviationStack API Key in Settings',
+  'detail.reprogs': 'Reschedules ({n})',
+  'detail.reprogs.manual': 'manual',
+  'detail.reprogs.reason': 'Reason',
+  'detail.titlefallback': 'Flight',
+  'detail.titlesuffix': 'Detail',
+  'detail.sec.flight': 'FLIGHT',
+  'detail.departs.day': 'departs day {d}',
+  'detail.route': 'Route',
+  'detail.priority': 'Priority',
+  'detail.createdby': 'Created by',
+  'detail.modified': 'Modified',
+  'detail.sec.agency': 'FORWARDER & AIR WAYBILL',
+  'detail.agency.forwarder': 'Forwarder',
+  'detail.contact': 'Contact',
+  'detail.phone': 'Phone',
+  'detail.awbpdf': 'AWB PDF',
+  'detail.viewdownload': 'View/Download',
+  'detail.notsaved': 'Not saved',
+  'detail.sec.boxcount': 'BOX COUNT',
+  'detail.boxmissing': 'Missing/extra boxes',
+  'detail.confstatus': 'Conf. status',
+  'detail.sec.cargo': 'CARGO',
+  'detail.grossweight': 'Gross weight',
+  'detail.chargeableweight': 'Chargeable weight',
+  'detail.fbe': 'FBE (Full Boxes)',
+  'detail.boxesequiv': 'equiv. boxes',
+  'detail.cargotype': 'Cargo type',
+  'detail.handling': 'Handling',
+  'detail.waybilltype': 'Waybill type',
+  'detail.hscode': 'HS Code',
+  'detail.sec.financial': 'AWB FINANCIALS',
+  'detail.ratebase': 'Base rate/kg',
+  'detail.rateeffective': 'Effective rate/kg (base+MYC+ESC)',
+  'detail.wcharge': 'Weight charge',
+  'detail.others.agent': 'Other (agent)',
+  'detail.others.carrier': 'Other (carrier)',
+  'detail.totalprepaid': 'TOTAL PREPAID',
+  'detail.totalcollect': 'Total collect',
+  'detail.sec.shipper': 'SHIPPER & CONSIGNEE',
+  'detail.shipper': 'Shipper',
+  'detail.sec.statusconfirm': 'STATUS CONFIRMATION',
+  'detail.currentstatus': 'Current status',
+  'detail.confirmedmanually': 'confirmed manually',
+  'detail.automatic': 'automatic',
+  'detail.arriveddest': 'Arrived at destination',
+  'detail.notconfirmed': 'Not confirmed',
+  'detail.processcompleted': 'Process completed',
+  'detail.actualarrivaltime': 'Actual arrival time',
+  'detail.sec.qc': 'QUALITY CONTROL & USDA',
+  'detail.usdareleased': 'Boxes released USDA',
+  'detail.usdastatus': 'USDA status',
+  'detail.usda.released': 'Released',
+  'detail.usda.onhold': 'On hold',
+  'detail.usda.none': 'No hold',
+  'detail.usdareleasetime': 'USDA release time',
+  'detail.qcnotes': 'Quality notes',
+  'detail.sec.claim': 'AIRLINE CLAIM',
+  'detail.claimamount': 'Claimed amount',
+  'detail.claimrecovered': 'Recovered amount',
+  'detail.claimref': 'Claim #',
+  'detail.claimsubmitted': 'Submitted',
+  'detail.claimdeadline': 'Deadline',
+  'detail.claimnotes': 'Claim notes',
+  'detail.sec.pod': 'PROOF OF DELIVERY (POD)',
+  'detail.poddoc': 'POD document',
+  'detail.nopod': 'No POD attached',
+  'detail.sec.notes': 'NOTES',
+  'detail.notes.plain': 'Notes',
+  'pod.processing': 'Processing {name}…',
+  'pod.toobig': '⚠ The PDF is {kb} KB (max 1500 KB). Compress it or upload a photo.',
+  'pod.clicktoupload': 'Click to upload POD (photo or PDF)',
+  'pod.nospace': '⚠ Out of space (using {kb} KB). Export a backup and free up PODs in Settings.',
+  'pod.ready.compressed': '✓ POD ready: {name} (compressed from {orig} KB to {final} KB)',
+  'pod.ready': '✓ POD ready: {name} ({final} KB)',
+  'pod.attached': 'POD attached: {name}',
+  'pod.processerror': '⚠ Could not process the file: {msg}',
+  'awb.saved': 'AWB saved: {name}',
+  'awb.savedcloud': '✓ AWB PDF saved to the cloud: {name}',
+  'awb.extracting': 'Extracting text from the PDF (free, no AI)…',
+  'awb.onlypdf': '⚠ Only PDF files can be read. If you have the AWB as an image, ask the agency for the PDF or enter the data manually.',
+  'awb.toobig': 'the PDF is {kb} KB and wasn\'t saved to the cloud (max 1500 KB) — the extracted data is still saved',
+  'awb.nospace': 'no space to save the PDF to the cloud (free up space in Settings) — the extracted data is still saved',
+  'awb.savedok': 'PDF saved to the cloud ✓',
+  'awb.daydetected': 'Departure day detected from the flight number: day {d}. ETD was suggested — adjust the exact time if needed.',
+  'awb.agencydetected': 'Agency detected in the PDF: "{agency}" — select it in the field above if it already exists, or create it in Agencies.',
+  'awb.fieldsextracted': '{n} fields extracted for free from {name} (no AI cost)',
+  'awb.uploaded': 'AWB uploaded: {name}',
+  'awb.nofieldsdetected': '⚠ No fields were detected automatically. The format may be different — fill it in manually, or use Claude AI (Settings) for complex PDFs.',
+  'awb.readerror': 'Could not read the PDF — fill in the fields manually. ({err})',
+  'notif.none': 'No notifications.',
+  'notif.welcome': 'Welcome to TrackFlow Air — Jet Fresh Flowers Distributors.',
+  'common.now': 'Now',
+  'common.system': 'System',
+  'audit.manualarrival': 'Arrival manually marked (column button)',
   'asst.title': 'Cargo AI Assistant — Claude',
   'asst.subtitle': 'Full conversation · Real-time data',
   'asst.ph': 'Ask about flights, costs, agencies, HS codes, compliance…',
@@ -8040,6 +8609,167 @@ Object.assign(I18N.en, {
   'set.backup.purgeawbs': '🗑 Free up space (delete saved AWB PDFs)',
   'set.savedagencies': 'Saved Agencies',
   'set.noagenciesyet': 'No agencies yet.',
+  'rep.period.range': 'from {from} to {to}',
+  'rep.period.since': 'since {from}',
+  'rep.period.until': 'until {to}',
+  'rep.period.all': 'entire history',
+  'rep.noshipments': 'No shipments recorded in the selected period ({period}). Record flights with an ETD date in the range, or adjust the dates above.',
+  'rep.period.label': 'Period',
+  'rep.generated': 'Generated',
+  'rep.card.awbs': 'AWBs / Shipments',
+  'rep.card.awbs.sub': '{n} waybills',
+  'rep.card.boxessent': 'Boxes shipped',
+  'rep.card.boxessent.sub': '{n} confirmed',
+  'rep.card.totalfbe': 'Total FBE',
+  'rep.card.totalfbe.sub': 'equivalent boxes',
+  'rep.card.confrate': 'Confirmation rate',
+  'rep.card.totalcost': 'Total cost',
+  'rep.card.totalcost.sub': 'AWBs paid',
+  'rep.card.avgrate': 'Average rate',
+  'rep.card.avgrate.sub': 'per kg',
+  'rep.sec.incidents': 'Incidents',
+  'rep.card.damaged': 'Damaged',
+  'rep.card.lost': 'Lost',
+  'rep.card.lost.sub': 'by airline',
+  'rep.card.usdahold': 'USDA Hold',
+  'rep.card.usdahold.sub': '{n} released',
+  'rep.card.delayed': 'Delayed',
+  'rep.sec.claims': 'Claims to airlines',
+  'rep.card.claimed': 'Claimed',
+  'rep.card.recovered': 'Recovered',
+  'rep.card.pendingcollect': 'Pending collection',
+  'rep.card.open': 'Open',
+  'rep.card.open.sub': 'in process',
+  'rep.sec.byairline': 'Breakdown by airline',
+  'rep.sec.byport': 'AWBs by origin port',
+  'rep.copy.title': 'TRACKFLOW AIR REPORT — Jet Fresh Flowers Distributors',
+  'rep.copy.summary': 'SUMMARY',
+  'rep.copy.confirmed': 'Confirmed',
+  'rep.copy.totalfbe': 'Total FBE (Full Boxes)',
+  'rep.copy.boxesdamaged': 'Damaged boxes',
+  'rep.copy.boxeslost': 'Boxes lost by airline',
+  'rep.copy.boxesusda': 'Boxes in USDA hold',
+  'rep.copy.released': 'released',
+  'rep.copy.openclaims': 'Open claims',
+  'today.flights.singular': 'flight',
+  'today.flights.plural': 'flights',
+  'today.noeta': 'No ETA',
+  'today.arrives': 'Arrives',
+  'ratealert.actual': 'Actual rate',
+  'ratealert.vsexpected': 'vs Expected',
+  'ratealert.diff': 'Diff',
+  'dashchart.coldchain.empty': 'No temperature records for today\'s flights.',
+  'dashchart.coldchain.range': 'range {min}–{max}°C',
+  'agencies.viewperf': 'View performance',
+  'problems.unconfirmed': 'unconfirmed',
+  'problems.partialconfirm': 'partial confirmation',
+  'problems.lost': 'lost',
+  'problems.damaged': 'damaged',
+  'problems.usdahold': 'USDA hold',
+  'problems.reprogrammed': 'rescheduled',
+  'problems.temperature': 'temperature',
+  'problems.ratemismatch': 'rate ≠ expected',
+  'problems.none': 'No shipments with pending issues. Everything under control.',
+  'settings.storage.used': 'Space used',
+  'settings.storage.of': 'of',
+  'settings.storage.podsattached': 'attached PODs',
+  'settings.storage.awbssaved': 'saved AWB PDFs',
+  'settings.storage.freeup': 'Consider freeing up space (your data is already safe in Supabase)',
+  'settings.backup.none': 'No .json backup exported yet (optional)',
+  'settings.backup.today': 'Last backup: today ✓',
+  'settings.backup.daysago.singular': 'Last backup: {n} day ago',
+  'settings.backup.daysago.plural': 'Last backup: {n} days ago',
+  'live.nodata': 'No status data for this flight.',
+  'live.mismatch': 'The live flight is landing at {arr}, not at {dest} (your destination). It may be a different leg of the same flight number.',
+  'live.st.arrived': 'ARRIVED AT DESTINATION',
+  'live.st.enroute': 'EN ROUTE (flying)',
+  'live.st.departed': 'DEPARTED',
+  'live.st.expected': 'SCHEDULED',
+  'live.st.delayed': 'DELAYED',
+  'live.st.canceled': 'CANCELED',
+  'live.st.diverted': 'DIVERTED',
+  'live.st.unknown': 'UNKNOWN STATUS',
+  'live.st.arrivedinferred': 'ARRIVED (inferred)',
+  'live.inferred.howtitle': 'How this was determined',
+  'live.inferred.how': 'the flight departed and its arrival time passed{hrs}, but the airline did not report landing (very common in cargo — departure is logged, arrival often isn\'t).',
+  'live.inferred.hoursago': ' {h}h ago',
+  'live.inferred.conclusion': 'It is considered arrived. <strong>MAS Customs can confirm the release.</strong>',
+  'live.stale.title': 'Data possibly outdated',
+  'live.stale.body': 'The flight should have arrived {hrs} hours ago but the airline still hasn\'t reported landing.',
+  'live.stale.confirm': 'Confirm manually with MAS Customs and mark the arrival in the form.',
+  'live.realstatus': 'REAL status (AviationStack)',
+  'live.depscheduled': 'Scheduled departure',
+  'live.depactual': 'Actual departure',
+  'live.arrscheduled': 'Scheduled arrival',
+  'live.arrestimated': 'Estimated arrival',
+  'live.arractual': 'ACTUAL ARRIVAL',
+  'live.inferredtag': 'inferred',
+  'live.notlandedyet': 'Not landed yet',
+  'live.terminal': 'Terminal',
+  'live.querytime': 'Data queried',
+  'privacy.full.html': '<strong>⚠ Sent to Groq:</strong> AWB numbers, <strong>rates and costs</strong>, agency and consignee names, your team\'s names, and quality/status notes (free text).<br><br>Your negotiated rates are sensitive business information. Consider Anonymous mode if that concerns you.',
+  'privacy.anon.html': '<strong>✓ Hidden:</strong> AWB (becomes "Shipment 1, 2…"), flight numbers, agency names ("Agency A"), consignees ("Consignee 1"), team names ("User 1") and all free-text notes.<br><br><strong>Kept:</strong> airlines, routes, boxes, rates, statuses and incidents — the AI remains useful for operational analysis.',
+  'privacy.off.html': '<strong>✓ No data is sent.</strong> AI search and the assistant are disabled.<br><br>Everything else keeps working: AWB extraction, reports, charts, trend projection, calendar, emails and alerts. Only the natural-language interpretation is lost.',
+  'privacy.offpayload': '(Nothing is sent — the AI is disabled.)',
+  'privacy.payload.title': 'Data that would be sent to Groq',
+  'privacy.payload.intro': 'This is the literal text that accompanies every AI query. Change the privacy level to see the difference.',
+  'help.dashboard': '<strong>📊 Dashboard</strong><br>Your view of TODAY.<br><br>• <strong>Search (above):</strong> type an AWB, flight or forwarder and results appear instantly. Tap one to see its detail.<br>• <strong>Today\'s flights:</strong> tap any to open its detail. The "✓ Mark arrival" button confirms arrival in Miami.<br>• <strong>Stat cards:</strong> tap "Rate alerts" to jump to the affected shipments.<br>• <strong>Needs your attention:</strong> temperature, rescheduling and USDA alerts. The "✓ Acknowledged" button silences them.',
+  'help.intel': '<strong>🧠 Intelligence</strong><br>Your negotiation hub.<br><br>• <strong>Performance by forwarder:</strong> compare price and reliability.<br>• <strong>Volumetric factor:</strong> how much each forwarder inflates the weight.<br>• <strong>$/kg comparator:</strong> filter by route for a clean comparison.<br>• <strong>Savings simulator:</strong> filter by route to see how much you\'d save switching forwarders.<br>• <strong>Route history:</strong> use the date filter above to see your rate floor and ceiling.',
+  'help.reports': '<strong>📄 Reports</strong><br>For management and email.<br><br>• Choose the period and generate the report.<br>• You can email it or export it.',
+  'help.flights': '<strong>✈️ Flights</strong><br>All your shipments.<br><br>• <strong>Tabs (All/Transit/Pending/Delivered):</strong> filter the list.<br>• <strong>✈ Live:</strong> check the flight\'s real status on AviationStack.<br>• <strong>✓ Mark arrival:</strong> confirm arrival manually.<br>• Tap any row to view or edit the shipment.<br>• <strong>Columns:</strong> customize which ones you see with the "Columns" button.',
+  'help.calendar': '<strong>📅 Calendar</strong><br>Your flights by date.<br><br>• Tap any shipment to open its full detail.',
+  'help.audit': '<strong>🔍 Audit</strong><br>Change log.<br><br>• Every action (create, edit, confirm arrival) is logged with date and user.',
+  'help.agencies': '<strong>👥 Agencies</strong><br>Forwarder directory.<br><br>• Save contact, phone and email for each one.<br>• "📊 View performance" takes you to its analysis in Intelligence.',
+  'help.footer': 'More questions? Use the AI assistant (green button) to ask about your data.',
+  'sync.loading': 'Loading data…',
+  'sync.sessionactive': 'Session active ✓',
+  'sync.nospace': 'NO SPACE LEFT',
+  'sync.dataloaded': 'Data loaded ✓',
+  'sync.noconnection': 'No connection to the database',
+  'sync.saved': 'Saved ✓',
+  'sync.saveerror': 'Save error',
+  'storagealert.title': 'STORAGE FULL — your latest changes were NOT saved.',
+  'storagealert.body': 'The browser only allows ~5 MB. POD photos and AWB PDFs take up the most space.',
+  'storagealert.exportnow': 'Export backup now',
+  'storagealert.deletepods': 'Delete PODs',
+  'storagealert.deleteawbs': 'Delete AWB PDFs',
+  'scanusage.estimate': 'Estimated with {n} flights/month',
+  'scanusage.callspermonth': '{n} calls/month',
+  'scanusage.noflightsyet': 'no flights yet; 77 is a typical operation',
+  'scanusage.freeplan': 'AviationStack free plan',
+  'scanusage.callsperlabel': 'calls/month',
+  'scanusage.oflimit': 'of the limit',
+  'scanusage.exceeds': 'Exceeds the free plan (100/month). At this frequency the free plan covers ~<strong>{n} flights/month</strong>. The free plan is good for TESTING; for ongoing use you\'ll need an AviationStack paid plan.',
+  'scanusage.fits': 'Fits within the free plan (covers ~{n} flights/month at this frequency).',
+  'live.err.auth': 'The AviationStack API Key is not valid. Check it in Settings.',
+  'live.err.limit': 'The AviationStack monthly query limit was reached (100/month on the free plan). The status above is estimated by schedule.',
+  'live.err.ratelimit': 'AviationStack received too many consecutive queries. Wait a few seconds and tap "Live" again. The status above is estimated by schedule in the meantime.',
+  'live.err.mixed': 'The AviationStack free plan uses an insecure connection (http) and the browser blocks it on an https site. For live tracking you need the AviationStack paid plan (which provides https), or to open the app over http. The status above is estimated by schedule.',
+  'live.err.notfound': 'AviationStack does not have flight {num} with the exact date and route of this shipment. For safety, no mismatched data is shown (to avoid showing a flight from another day). The status above is the schedule-based estimate.',
+  'live.err.api': 'AviationStack returned an error when querying. The status above is estimated by schedule.',
+  'live.err.generic': 'Could not query AviationStack right now (error: {code}).',
+  'live.err.network': 'Check your internet connection and try again.',
+  'live.err.busy': 'The service may be temporarily overloaded or the flight isn\'t covered for this date. Try again in a few minutes.',
+  'live.err.scheduleest': 'The status above is estimated by schedule.',
+  'claimtip.suggestion': 'Suggestion: {n} affected boxes × ${perbox}/box ≈ ${total} to claim.',
+  'claimtip.affected': '{n} affected boxes — record the amount to claim from the airline.',
+  'claimtip.recovered': 'Recovered ${amt}.',
+  'claimtip.partialrecovery': 'Partial recovery: ${rec} of ${amt} (${missing} still pending).',
+  'claimtip.overdue': 'The claim deadline has ALREADY PASSED.',
+  'claimtip.daysleft': '{n} days left until the claim deadline.',
+  'calcqc.damaged.singular': 'damaged',
+  'calcqc.damaged.plural': 'damaged',
+  'calcqc.lost.singular': 'lost by airline',
+  'calcqc.lost.plural': 'lost by airline',
+  'calcqc.usdahold': 'in USDA hold',
+  'calcqc.intro': 'Recorded incidents:',
+  'airlinetip.found': 'AI: Airline found — {al}. Tap to fill in.',
+  'urgent.panel.title': 'Needs your attention',
+  'dash.ai.placeholder': 'Ask me about your flights, agencies, AWB waybills, costs or cargo status.',
+  'intel.datecount.filtered': '{n} of {total} flights in the selected range',
+  'intel.datecount.all': '{total} flights · entire history',
+  'tz.plusday': '+1 day',
+  'tz.minusday': '−1 day',
   /*I18N_EN_END*/
 });
 function T(key){
@@ -8060,6 +8790,11 @@ function setLang(l,btn){
   else { var sel = document.querySelector('.lang-btns .lb[onclick*="\''+l+'\'"]'); if (sel) sel.classList.add('on'); }
   applyI18n();
   if (typeof initApp === 'function' && currentUser) renderScreen(screen); // re-renderiza el contenido dinámico de la pantalla actual en el nuevo idioma
+  var tourModal = document.getElementById('tour-modal');
+  if (tourModal && tourModal.classList.contains('open') && typeof renderTourStep === 'function') renderTourStep();
+  // Refresca el indicador de estado de sincronización (arriba a la derecha) al cambiar de idioma,
+  // ya que su texto se fija una sola vez y no se re-renderiza solo con el resto de la pantalla.
+  if (_lastSyncStatusFn) { var r = _lastSyncStatusFn(); setSyncStatus(r[0], r[1]); }
 }
 
 // ══ TOAST ══
