@@ -4933,7 +4933,7 @@ function logAudit(oldF, newF, user, action) {
   } else if (action === 'delete') {
     changes.push({ field:'—', from:T('audit.existing'), to:T('audit.deleted') });
   } else {
-    Object.keys(AUDIT_LABELS).forEach(function(k){
+    Object.keys(AUDIT_LABELS_KEY).forEach(function(k){
       var a = oldF ? oldF[k] : undefined, b = newF ? newF[k] : undefined;
       // Normalizar para comparar
       var na = (a===null||a===undefined)?'':String(a), nb = (b===null||b===undefined)?'':String(b);
