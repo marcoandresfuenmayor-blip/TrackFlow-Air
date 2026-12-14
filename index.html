@@ -894,7 +894,7 @@ tr.dr:hover td{background:var(--lightgreen);cursor:pointer;}
         <div class="fg c4">
           <div class="field"><label data-i18n="fl.col.flightnum">Vuelo #</label><input id="f-num" placeholder="e.g. LA450" oninput="onFlightNum(this.value)"></div>
           <div class="field"><label data-i18n="fl.col.airline">Aerolínea</label><input id="f-airline" placeholder="e.g. LATAM Airlines"></div>
-          <div class="field"><label data-i18n="fl.col.origin">Origen <span class="req">*</span></label><select id="f-origin"><option value="UIO">UIO — Quito</option><option value="MED">MED — Medellín</option><option value="BOG">BOG — Bogotá</option><option value="GUAT">GUAT — Guatemala City</option></select></div>
+          <div class="field"><label data-i18n="fl.col.origin">Origen <span class="req">*</span></label><select id="f-origin"><option value="UIO">UIO — Quito</option><option value="MED">MED — Medellín</option><option value="BOG">BOG — Bogotá</option><option value="GUAT">GUAT — Guatemala City</option><option value="SCL">SCL — Santiago</option><option value="MXP">MXP — Milán</option><option value="SJO">SJO — San José</option><option value="LAX">LAX — Los Ángeles</option><option value="BKK">BKK — Bangkok</option></select></div>
           <div class="field"><label data-i18n="fl.col.dest">Destino <span class="req">*</span></label><select id="f-dest"><option value="MIA">MIA — Miami</option><option value="JFK">JFK — New York</option><option value="LAX">LAX — Los Angeles</option><option value="ORD">ORD — Chicago</option><option value="AMS">AMS — Amsterdam</option><option value="MAD">MAD — Madrid</option><option value="PTY">PTY — Panama City</option></select></div>
           <div class="field"><label data-i18n="fl.col.etd">ETD</label><input type="datetime-local" id="f-etd"></div>
           <div class="field"><label data-i18n="fl.col.eta">ETA</label><input type="datetime-local" id="f-eta"></div>
@@ -1248,11 +1248,11 @@ async function signIn() {
   var btn = document.getElementById('login-submit-btn');
   errBox.style.display = 'none';
   if (!email || !password) {
-    errBox.textContent = 'Ingresa tu correo y contraseña.';
+    errBox.textContent = T('login.err.required');
     errBox.style.display = 'block';
     return;
   }
-  btn.disabled = true; btn.textContent = 'Entrando…';
+  btn.disabled = true; btn.textContent = T('login.entering');
   try {
     var result = await supabase.auth.signInWithPassword({ email: email, password: password });
     if (result.error) throw result.error;
@@ -1261,10 +1261,10 @@ async function signIn() {
     window._testMode = false;
     await initApp();
   } catch(e) {
-    errBox.textContent = 'No se pudo iniciar sesión: ' + (e.message || 'correo o contraseña incorrectos.');
+    errBox.textContent = T('login.err.failed') + ': ' + (e.message || T('login.err.badcreds'));
     errBox.style.display = 'block';
   } finally {
-    btn.disabled = false; btn.textContent = 'Iniciar sesión';
+    btn.disabled = false; btn.textContent = T('login.submit');
   }
 }
 
@@ -1778,9 +1778,9 @@ function updateSyncPendingBanner() {
   var n = (DB.flights||[]).filter(isPendingItem).length + (DB.agencies||[]).filter(isPendingItem).length;
   if (n > 0) {
     banner.style.display = 'block';
-    banner.innerHTML = '<strong>⏳ ' + n + ' registro(s) guardados solo en este navegador, todavía no en la base compartida.</strong><br>'
-      + 'No cierres este navegador ni borres sus datos hasta que se sincronicen — si lo hacés antes, esos cambios se pierden. '
-      + '<button class="btn xs" style="margin-top:6px;" onclick="retryPendingSync()">🔄 Reintentar ahora</button>';
+    banner.innerHTML = '<strong>⏳ '+T('syncpending.title').replace('{n}',n)+'</strong><br>'
+      + T('syncpending.warning')+' '
+      + '<button class="btn xs" style="margin-top:6px;" onclick="retryPendingSync()">🔄 '+T('syncpending.retry')+'</button>';
   } else {
     banner.style.display = 'none';
   }
@@ -2207,8 +2207,13 @@ var PORT_TZ = {
   MDE: { tz:'America/Bogota',    label:'Colombia' },
   MED: { tz:'America/Bogota',    label:'Colombia' },
   GUAT:{ tz:'America/Guatemala', label:'Guatemala' },
+  SCL: { tz:'America/Santiago',  label:'Chile' },
+  MXP: { tz:'Europe/Rome',       label:'Italia' },
+  SJO: { tz:'America/Costa_Rica',label:'Costa Rica' },
+  LAX: { tz:'America/Los_Angeles',label:'California' },
+  BKK: { tz:'Asia/Bangkok',      label:'Tailandia' },
   MIA: { tz:'America/New_York',  label:'Miami' }
-  // Futuros: AKL:{tz:'Pacific/Auckland',label:'Auckland'}, MXP:{tz:'Europe/Rome',label:'Milán'}, ...
+  // Futuros: AKL:{tz:'Pacific/Auckland',label:'Auckland'}, ...
 };
 // Zona "de tu país" por defecto (base de la operación). Ampliable/configurable.
 var HOME_TZ = { tz:'America/Guayaquil', label:'Ecuador' };
@@ -2271,7 +2276,7 @@ function avgTimeOfDay(minutesArr) {
 function fmtMinutesOfDay(mins) {
   if (mins === null || mins === undefined || isNaN(mins)) return '—';
   var h = Math.floor(mins/60), m = mins%60;
-  var ampm = h >= 12 ? 'p.m.' : 'a.m.';
+  var ampm = h >= 12 ? T('time.pm') : T('time.am');
   var h12 = h % 12; if (h12 === 0) h12 = 12;
   return h12 + ':' + ('0'+m).slice(-2) + ' ' + ampm;
 }
@@ -2830,16 +2835,16 @@ async function handlePODUpload(e) {
 function computeAutoStatus(f, liveData) {
   // PRIORIDAD 1: Confirmación manual — si el usuario marcó los hitos, esos mandan sobre todo
   if (f.completed) {
-    return { status: 'delivered', label: 'PROCESO TERMINADO (confirmado manualmente)', color: 'delivered', manual: true };
+    return { status: 'delivered', label: T('autostatus.processdone'), color: 'delivered', manual: true };
   }
   if (f.arrived) {
-    return { status: 'delivered', label: 'LLEGÓ A DESTINO (confirmado manualmente)', color: 'delivered', manual: true };
+    return { status: 'delivered', label: T('autostatus.arriveddest'), color: 'delivered', manual: true };
   }
 
   var now = new Date();
   var etd = f.etd ? new Date(f.etd) : null;
   var eta = f.eta ? new Date(f.eta) : null;
-  if (!etd) return { status: f.status || 'pending', label: 'Sin ETD', color: 'pending' };
+  if (!etd) return { status: f.status || 'pending', label: T('autostatus.noetd'), color: 'pending' };
 
   var MS_H = 3600000;
 
@@ -2853,58 +2858,58 @@ function computeAutoStatus(f, liveData) {
     if (ls === 'landed' || ls === 'arrived' || actualArr) {
       if (actualArr && eta) {
         var lateH = (actualArr - eta) / MS_H;
-        if (lateH > 3) return { status: 'delayed', label: 'DEMORADO (llegó ' + Math.round(lateH*10)/10 + 'h tarde)', color: 'late' };
-        if (lateH <= 2) return { status: 'delivered', label: 'ARRIBADO (a tiempo)', color: 'delivered' };
-        return { status: 'delivered', label: 'ARRIBADO (' + Math.round(lateH*10)/10 + 'h tarde)', color: 'warn' };
+        if (lateH > 3) return { status: 'delayed', label: T('autostatus.delayed.arrived').replace('{h}',Math.round(lateH*10)/10), color: 'late' };
+        if (lateH <= 2) return { status: 'delivered', label: T('autostatus.arrived.ontime'), color: 'delivered' };
+        return { status: 'delivered', label: T('autostatus.arrived.late').replace('{h}',Math.round(lateH*10)/10), color: 'warn' };
       }
-      return { status: 'delivered', label: 'ARRIBADO', color: 'delivered' };
+      return { status: 'delivered', label: T('autostatus.arrived'), color: 'delivered' };
     }
     // Está volando
     if (ls === 'active' || (actualDep && !actualArr)) {
-      return { status: 'transit', label: 'EN TRÁNSITO (volando)', color: 'transit' };
+      return { status: 'transit', label: T('autostatus.transit.flying'), color: 'transit' };
     }
     // No ha despegado pero ya pasó el ETD → retraso en salida (solo si es reciente, mismo día)
     if (ls === 'scheduled' && now > etd && !actualDep) {
       var lateDepH = (now - etd) / MS_H;
       if (lateDepH > 12) {
         // Vuelo antiguo — AviationStack no tiene datos, asumimos completado
-        return { status: 'delivered', label: 'ARRIBADO (vuelo completado)', color: 'delivered' };
+        return { status: 'delivered', label: T('autostatus.arrived.completed'), color: 'delivered' };
       }
-      return { status: 'delayed', label: 'RETRASADO (no despega, ' + Math.round(lateDepH*10)/10 + 'h de retraso)', color: 'late' };
+      return { status: 'delayed', label: T('autostatus.delayed.notdeparted').replace('{h}',Math.round(lateDepH*10)/10), color: 'late' };
     }
   }
 
   // Sin datos en vivo — cálculo puro por horario
   if (now < etd) {
-    return { status: 'pending', label: 'PROGRAMADO (aún no despega)', color: 'pending' };
+    return { status: 'pending', label: T('autostatus.scheduled'), color: 'pending' };
   }
   // Pasó el ETD
   if (eta) {
     if (now >= etd && now <= eta) {
-      return { status: 'transit', label: 'EN TRÁNSITO (en ruta)', color: 'transit' };
+      return { status: 'transit', label: T('autostatus.transit.enroute'), color: 'transit' };
     }
     // Pasó el ETA
     var pastEtaH = (now - eta) / MS_H;
     // Si ya pasó más de 12 horas del ETA, el vuelo ya se completó (día(s) anterior(es)) → ARRIBADO
     // La ventana de "demora" solo aplica el mismo día, cerca del ETA
     if (pastEtaH > 12) {
-      return { status: 'delivered', label: 'ARRIBADO (vuelo completado)', color: 'delivered' };
+      return { status: 'delivered', label: T('autostatus.arrived.completed'), color: 'delivered' };
     }
     if (pastEtaH <= 2) {
-      return { status: 'delivered', label: 'ARRIBADO (llegada estimada, a tiempo)', color: 'delivered' };
+      return { status: 'delivered', label: T('autostatus.arrived.estimated'), color: 'delivered' };
     }
     if (pastEtaH > 3) {
-      return { status: 'delayed', label: 'DEMORADO (' + Math.round(pastEtaH*10)/10 + 'h después del ETA)', color: 'late' };
+      return { status: 'delayed', label: T('autostatus.delayed.pasteta').replace('{h}',Math.round(pastEtaH*10)/10), color: 'late' };
     }
     // Entre 2h y 3h después del ETA
-    return { status: 'transit', label: 'EN TRÁNSITO (retraso leve, ' + Math.round(pastEtaH*10)/10 + 'h)', color: 'warn' };
+    return { status: 'transit', label: T('autostatus.transit.slightdelay').replace('{h}',Math.round(pastEtaH*10)/10), color: 'warn' };
   }
   // Pasó ETD sin ETA definido — si pasó mucho tiempo, asumimos completado
   var pastEtdH = (now - etd) / MS_H;
   if (pastEtdH > 12) {
-    return { status: 'delivered', label: 'ARRIBADO (vuelo completado)', color: 'delivered' };
+    return { status: 'delivered', label: T('autostatus.arrived.completed'), color: 'delivered' };
   }
-  return { status: 'transit', label: 'EN TRÁNSITO (despegó)', color: 'transit' };
+  return { status: 'transit', label: T('autostatus.transit.departed'), color: 'transit' };
 }
 
 // Actualiza automáticamente el estado de todos los vuelos según la hora actual
@@ -3204,7 +3209,7 @@ async function scanArrivals(silent) {
 
 async function checkLive(num, flightId) {
   var f = DB.flights.find(function(x){ return x.id === flightId; });
-  document.getElementById('live-title').textContent = '✈ ' + num + ' — Estado en Vivo';
+  document.getElementById('live-title').textContent = '✈ ' + num + ' — ' + T('live.title');
   document.getElementById('modal-live').classList.add('open');
 
   // PRIMERO: calcular y mostrar el estado automático inmediatamente (siempre funciona, sin API)
@@ -3217,15 +3222,15 @@ async function checkLive(num, flightId) {
   }
 
   var autoBox = '<div style="background:' + statusBgColor(autoStatus.color) + ';border-radius:8px;padding:12px 14px;margin-bottom:14px;">'
-    + '<div style="font-size:11px;font-weight:700;color:' + statusTxColor(autoStatus.color) + ';text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;">Estado automático (calculado por horario)</div>'
+    + '<div style="font-size:11px;font-weight:700;color:' + statusTxColor(autoStatus.color) + ';text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;">'+T('live.autostatus.title')+'</div>'
     + '<div style="font-size:15px;font-weight:800;color:' + statusTxColor(autoStatus.color) + ';">' + autoStatus.label + '</div>'
-    + '<div style="font-size:11px;color:var(--t2);margin-top:6px;">ETD: ' + fmtD(f&&f.etd) + '  ·  ETA: ' + fmtD(f&&f.eta) + '  ·  Ahora: ' + fmtD(new Date().toISOString()) + '</div>'
+    + '<div style="font-size:11px;color:var(--t2);margin-top:6px;">ETD: ' + fmtD(f&&f.etd) + '  ·  ETA: ' + fmtD(f&&f.eta) + '  ·  '+T('live.now')+': ' + fmtD(new Date().toISOString()) + '</div>'
     + '</div>';
 
   // SEGUNDO: intentar el estado REAL con AeroDataBox (fuente confiable de arribos)
   if (CFG.aviationKey) {
     document.getElementById('live-body').innerHTML = autoBox
-      + '<div class="ai-bubble" style="display:flex;align-items:center;gap:8px;"><span class="dp"><span></span><span></span><span></span></span> Consultando estado real en AviationStack…</div>';
+      + '<div class="ai-bubble" style="display:flex;align-items:center;gap:8px;"><span class="dp"><span></span><span></span><span></span></span> '+T('live.querying')+'</div>';
     var aero = await fetchAeroStatus(num, f && f.etd, f);
     if (aero && aero.flights) {
       // Elegir el tramo cuyo destino coincida
@@ -3277,7 +3282,7 @@ async function checkLive(num, flightId) {
 
   // Sin AeroDataBox configurado: mostrar solo la estimación por horario
   document.getElementById('live-body').innerHTML = autoBox
-    + '<div class="ai-bubble" style="font-size:11px;">El estado de arriba se calcula con el ETD/ETA registrado. Para <strong>arribos reales confirmados</strong> (dato oficial del aeropuerto), agrega tu <strong>AviationStack API Key</strong> en Configuración — es el rastreo confiable de llegadas a Miami para MAS Customs.</div>';
+    + '<div class="ai-bubble" style="font-size:11px;">'+T('live.nokey.explain')+'</div>';
 }
 
 function statusBgColor(c) {
@@ -4248,17 +4253,17 @@ function tempViolations(f){
   var max = CFG.tempMax!==undefined?CFG.tempMax:8;
   var out = [];
   [
-    { key:'tempOrig', unitKey:'tempOrigUnit', defUnit:'C', where:'ORIGEN'+(f.origin?' ('+f.origin+')':''), resp:'carguera'+(f.agName?' '+f.agName:'') },
-    { key:'tempMia',  unitKey:'tempMiaUnit',  defUnit:'F', where:'MIAMI', resp:'transporte en Miami (MAS)' }
+    { key:'tempOrig', unitKey:'tempOrigUnit', defUnit:'C', where:T('tempviol.where.origin')+(f.origin?' ('+f.origin+')':''), resp:T('tempviol.resp.agency')+(f.agName?' '+f.agName:'') },
+    { key:'tempMia',  unitKey:'tempMiaUnit',  defUnit:'F', where:T('tempviol.where.miami'), resp:T('tempviol.resp.miami') }
   ].forEach(function(p){
     var c = tempInC(f[p.key], f[p.unitKey]||p.defUnit);
     if (c===null) return;
     if (c < min || c > max) {
       var fh = cToF(c);
-      var dir = c < min ? 'por DEBAJO' : 'por ENCIMA';
+      var dir = c < min ? T('tempviol.below') : T('tempviol.above');
       out.push({
         short: p.where+' '+c.toFixed(1)+'°C',
-        txt: 'Temp. '+p.where+' <strong>'+c.toFixed(1)+'°C / '+fh.toFixed(1)+'°F</strong> '+dir+' del rango ('+min+'–'+max+'°C) — responsable: '+esc(p.resp)
+        txt: T('tempviol.txt').replace('{where}',p.where).replace('{c}',c.toFixed(1)).replace('{f}',fh.toFixed(1)).replace('{dir}',dir).replace('{min}',min).replace('{max}',max).replace('{resp}',esc(p.resp))
       });
     }
   });
@@ -4273,7 +4278,7 @@ async function ackReprog(id){
   var f = DB.flights.find(function(x){return x.id===id;});
   if (!f) return;
   f.reprogAck = true;
-  auditNote(f, null, 'Reprogramación de itinerario marcada como atendida');
+  auditNote(f, null, T('audit.note.reschedhandled'));
   await saveFlight_SP(f);
   renderScreen(screen);
   toast(T('toast.reprogack')+(f.awb||f.num), 'ok');
@@ -4298,7 +4303,7 @@ async function ackDamageAlert(id){
   if (!f) return;
   f.dmgAck = true;
   f.dmgAckAt = new Date().toISOString();
-  auditNote(f, null, 'Alerta de cajas dañadas marcada como cumplida');
+  auditNote(f, null, T('audit.note.damagedhandled'));
   await saveFlight_SP(f);
   renderScreen(screen);
   toast(T('toast.damageack')+(f.awb||f.num), 'ok');
@@ -4335,7 +4340,7 @@ function calcTempAvg(target){
   var out = document.getElementById('f-temp-readings-out');
   if (!raw.trim()) { if(out) out.textContent='Pega las mediciones primero.'; return; }
   var nums = raw.split(/[\s,;]+/).map(function(x){return parseFloat(x);}).filter(function(x){return !isNaN(x);});
-  if (!nums.length) { if(out) out.textContent='No se detectaron números válidos.'; return; }
+  if (!nums.length) { if(out) out.textContent=T('ocr.novalidnums'); return; }
   var avg = nums.reduce(function(s,v){return s+v;},0)/nums.length;
   // El promedio se coloca en el campo elegido respetando su unidad actual
   sv('f-temp-'+target, avg.toFixed(1));
@@ -4351,22 +4356,22 @@ function checkTempAlert(){
   var min = CFG.tempMin!==undefined?CFG.tempMin:1;
   var max = CFG.tempMax!==undefined?CFG.tempMax:8;
   var problems = [];
-  [['orig','origen'],['mia','Miami']].forEach(function(p){
+  [['orig',T('tempcheck.origin')],['mia','Miami']].forEach(function(p){
     var c = tempInC(gv('f-temp-'+p[0]), gv('f-temp-'+p[0]+'-unit'));
     if (c===null) return;
-    if (c < min) problems.push('En '+p[1]+': '+c.toFixed(1)+'°C está por DEBAJO del mínimo ('+min+'°C) — riesgo de congelación');
-    else if (c > max) problems.push('En '+p[1]+': '+c.toFixed(1)+'°C está por ENCIMA del máximo ('+max+'°C) — riesgo para la flor');
+    if (c < min) problems.push(T('tempcheck.below').replace('{where}',p[1]).replace('{c}',c.toFixed(1)).replace('{min}',min));
+    else if (c > max) problems.push(T('tempcheck.above').replace('{where}',p[1]).replace('{c}',c.toFixed(1)).replace('{max}',max));
   });
   if (problems.length){
     alertBox.style.display='block';
     alertBox.style.background='#FEE2E2'; alertBox.style.color='#991B1B'; alertBox.style.border='1px solid #FCA5A5';
-    alertBox.innerHTML = '⚠ <strong>Temperatura fuera del rango seguro ('+min+'–'+max+'°C):</strong><br>'+problems.join('<br>');
+    alertBox.innerHTML = '⚠ <strong>'+T('tempcheck.outofrange').replace('{min}',min).replace('{max}',max)+':</strong><br>'+problems.join('<br>');
   } else {
     var anyTemp = gv('f-temp-orig')!=='' || gv('f-temp-mia')!=='';
     if (anyTemp){
       alertBox.style.display='block';
       alertBox.style.background='#D1FAE5'; alertBox.style.color='#065F46'; alertBox.style.border='1px solid #6EE7B7';
-      alertBox.innerHTML = '✓ Temperatura dentro del rango seguro ('+min+'–'+max+'°C).';
+      alertBox.innerHTML = '✓ '+T('tempcheck.inrange').replace('{min}',min).replace('{max}',max);
     } else {
       alertBox.style.display='none';
     }
@@ -4497,19 +4502,19 @@ function etaCell(f) {
   var dot, label, tip;
   if (hoursToEta > 12) {
     // Falta bastante — verde tranquilo
-    dot = '#94A3B8'; tip = 'Programado, faltan más de 12h';
+    dot = '#94A3B8'; tip = T('etacell.scheduled');
   } else if (hoursToEta > 4) {
     // Se acerca — aún no en ventana de rastreo
-    dot = '#3B82F6'; tip = 'En camino, faltan ' + Math.round(hoursToEta) + 'h';
+    dot = '#3B82F6'; tip = T('etacell.enroute').replace('{h}', Math.round(hoursToEta));
   } else if (hoursToEta > -2) {
     // Ventana crítica — la app lo está vigilando (amarillo pulsante)
     dot = '#F59E0B';
-    tip = hoursToEta >= 0 ? ('Por llegar en ~' + Math.round(hoursToEta*10)/10 + 'h — en vigilancia') : 'Debería estar aterrizando — en vigilancia';
+    tip = hoursToEta >= 0 ? T('etacell.arrivingsoon').replace('{h}', Math.round(hoursToEta*10)/10) : T('etacell.landingnow');
     return '<span style="font-size:11px;display:inline-flex;align-items:center;gap:5px;" title="'+tip+'"><span class="eta-pulse" style="width:8px;height:8px;border-radius:50%;background:'+dot+';flex-shrink:0;"></span><strong style="color:#B45309;">'+etaTxt+'</strong></span>';
   } else {
     // ETA pasó hace >2h y sin confirmación de arribo — rojo, requiere atención
     dot = '#DC2626';
-    tip = 'ETA venció hace ' + Math.round(Math.abs(hoursToEta)) + 'h sin confirmar arribo — posible demora o riesgo de almacenamiento';
+    tip = T('etacell.overdue').replace('{h}', Math.round(Math.abs(hoursToEta)));
     return '<span style="font-size:11px;display:inline-flex;align-items:center;gap:5px;" title="'+tip+'"><span style="width:8px;height:8px;border-radius:50%;background:'+dot+';flex-shrink:0;"></span><strong style="color:#991B1B;">'+etaTxt+'</strong></span>';
   }
   return '<span style="font-size:11px;display:inline-flex;align-items:center;gap:5px;" title="'+tip+'"><span style="width:8px;height:8px;border-radius:50%;background:'+dot+';flex-shrink:0;"></span>'+etaTxt+'</span>';
@@ -4810,7 +4815,7 @@ function initDragSections(groupKey, containerSel, itemSel, headerSel) {
     var handle = document.createElement('span');
     handle.className = 'sec-drag-handle';
     handle.textContent = '⠿';
-    handle.title = 'Arrastra para reordenar esta sección';
+    handle.title = T('drag.sectiontip');
     handle.draggable = true;
     if (header) header.insertBefore(handle, header.firstChild);
     else el.insertBefore(handle, el.firstChild);
@@ -5382,16 +5387,16 @@ function calcAll() {
   } else if (confRaw === '') {
     // Enviadas ingresadas pero sin confirmar aún
     if (cs) cs.value = 'unconfirmed';
-    if (tb) { tb.style.display='flex'; document.getElementById('tip-boxes-txt').textContent = 'Pendiente de confirmación por la agencia.'; }
+    if (tb) { tb.style.display='flex'; document.getElementById('tip-boxes-txt').textContent = T('boxestip.pending'); }
   } else if (diff === 0) {
     if (cs) cs.value = 'confirmed';
-    if (tb) { tb.style.display='flex'; document.getElementById('tip-boxes-txt').textContent = '✓ Confirmación completa — '+conf+' cajas coinciden exactamente.'; }
+    if (tb) { tb.style.display='flex'; document.getElementById('tip-boxes-txt').textContent = '✓ '+T('boxestip.complete').replace('{n}',conf); }
   } else if (diff < 0) {
     if (cs) cs.value = 'partial';
-    if (tb) { tb.style.display='flex'; document.getElementById('tip-boxes-txt').textContent = '⚠ Faltan '+Math.abs(diff)+' caja'+(Math.abs(diff)>1?'s':'')+' — se enviaron '+sent+' pero la agencia confirmó '+conf+'.'; }
+    if (tb) { tb.style.display='flex'; document.getElementById('tip-boxes-txt').textContent = '⚠ '+T(Math.abs(diff)>1?'boxestip.missing.plural':'boxestip.missing.singular').replace('{n}',Math.abs(diff)).replace('{sent}',sent).replace('{conf}',conf); }
   } else {
     if (cs) cs.value = 'partial';
-    if (tb) { tb.style.display='flex'; document.getElementById('tip-boxes-txt').textContent = '⚠ Excedente de '+diff+' caja'+(diff>1?'s':'')+' — se enviaron '+sent+' pero la agencia confirmó '+conf+'.'; }
+    if (tb) { tb.style.display='flex'; document.getElementById('tip-boxes-txt').textContent = '⚠ '+T(diff>1?'boxestip.extra.plural':'boxestip.extra.singular').replace('{n}',diff).replace('{sent}',sent).replace('{conf}',conf); }
   }
 
   // ── Tarifa efectiva = Rate base + MYC + ESC (si existen MYC/ESC). Si no existen, queda solo el rate base. ──
@@ -5433,12 +5438,12 @@ function calcAll() {
     var tc=document.getElementById('tip-cost'); tc.style.display='flex';
     // Desglose completo y honesto de TODOS los componentes
     var partes = [];
-    partes.push('peso $'+wc.toFixed(2));
-    if (val>0) partes.push('valuación $'+val.toFixed(2));
-    if (tax>0) partes.push('impuesto $'+tax.toFixed(2));
-    partes.push('agente $'+agTot.toFixed(2));
-    partes.push('carrier $'+carTot.toFixed(2));
-    document.getElementById('tip-cost-txt').textContent = 'Total prepagado: $'+total.toFixed(2)+' = '+partes.join(' + ');
+    partes.push(T('costtip.weight')+' $'+wc.toFixed(2));
+    if (val>0) partes.push(T('costtip.valuation')+' $'+val.toFixed(2));
+    if (tax>0) partes.push(T('costtip.tax')+' $'+tax.toFixed(2));
+    partes.push(T('costtip.agent')+' $'+agTot.toFixed(2));
+    partes.push(T('costtip.carrier')+' $'+carTot.toFixed(2));
+    document.getElementById('tip-cost-txt').textContent = T('costtip.totalprepaid')+': $'+total.toFixed(2)+' = '+partes.join(' + ');
   } else document.getElementById('tip-cost').style.display='none';
 
   // ── VALIDACIÓN: comparar contra el total impreso en el AWB ──
@@ -5449,8 +5454,8 @@ function calcAll() {
     if (awbTotal > 0 && total > 0 && Math.abs(total - awbTotal) > 0.02) {
       var dif = total - awbTotal;
       alertT.style.display = 'block';
-      alertT.textContent = '⚠ El total calculado ($'+total.toFixed(2)+') no coincide con el impreso en el AWB ($'+awbTotal.toFixed(2)+'). '
-        + 'Diferencia: $'+(dif>0?'+':'')+dif.toFixed(2)+'. Revisa los cargos — puede faltar un concepto o estar duplicado.';
+      alertT.textContent = '⚠ '+T('costtip.mismatch').replace('{total}',total.toFixed(2)).replace('{awb}',awbTotal.toFixed(2))
+        + ' '+T('costtip.difference').replace('{sign}',dif>0?'+':'').replace('{dif}',dif.toFixed(2));
     } else alertT.style.display = 'none';
   }
 
@@ -5461,8 +5466,8 @@ function calcAll() {
   if (rateExp>0 && rateEffective>0 && Math.abs(rateEffective-rateExp)>0.001) {
     var detalle = (mycRate>0||escRate>0)
       ? ' (base $'+rateBase.toFixed(3)+' + MYC $'+mycRate.toFixed(3)+' + ESC $'+escRate.toFixed(3)+')'
-      : ' (tarifa única, sin MYC/ESC)';
-    rateAlert.textContent='⚠ Diferencia de tarifa: real $'+rateEffective.toFixed(3)+'/kg'+detalle+' vs esperada $'+rateExp.toFixed(3)+'/kg (dif: $'+(rateEffective-rateExp).toFixed(3)+')';
+      : ' ('+T('costtip.flatrate')+')';
+    rateAlert.textContent='⚠ '+T('costtip.ratemismatch').replace('{real}',rateEffective.toFixed(3)).replace('{detalle}',detalle).replace('{exp}',rateExp.toFixed(3)).replace('{dif}',(rateEffective-rateExp).toFixed(3));
     rateAlert.style.display='block'; rateField.classList.add('rate-alert');
   } else { rateAlert.style.display='none'; if(rateField)rateField.classList.remove('rate-alert'); }
 }
@@ -5958,14 +5963,14 @@ async function confirmArrival(id){
   f.liveArrivedInferred = false;
   f.status = 'delivered';
   if (!f.arrivedTime) f.arrivedTime = new Date().toISOString();
-  auditNote(f, null, 'Arribo confirmado como llegada real (botón Confirmar)');
+  auditNote(f, null, T('audit.note.arrivedconfirmed'));
   await saveFlight_SP(f); // se guarda en Supabase — si no, la confirmación se revierte al recargar
   renderScreen(screen);
   updateBadges();
   toast(T('toast.arrivalconfirmed')+(f.awb||f.num), 'ok');
 }
 function viewBtn(id){return '<button class="btn xs" onclick="event.stopPropagation();openDetail(\''+id+'\')">Ver</button>';}
-function erow(c,m){return '<tr class="erow"><td colspan="'+c+'"><div style="padding:32px 20px;text-align:center;"><div style="font-size:32px;margin-bottom:8px;opacity:.5;">📭</div><div style="font-size:13px;color:var(--t2);font-weight:600;margin-bottom:4px;">'+m+'</div><div style="font-size:11px;color:var(--t3);">Toca <strong style="color:var(--green);">+ Nuevo</strong> para registrar tu primer envío, o carga vuelos de ejemplo en Configuración.</div></div></td></tr>';}
+function erow(c,m){return '<tr class="erow"><td colspan="'+c+'"><div style="padding:32px 20px;text-align:center;"><div style="font-size:32px;margin-bottom:8px;opacity:.5;">📭</div><div style="font-size:13px;color:var(--t2);font-weight:600;margin-bottom:4px;">'+m+'</div><div style="font-size:11px;color:var(--t3);">'+T('erow.hint')+'</div></div></td></tr>';}
 function etaSt(f){if(!f.eta)return'<span class="pill pending">Sin ETA</span>';return'<span class="pill ontime">OK</span>';}
 function rateDiff(f){var a=parseFloat(f.rate)||0,e=parseFloat(f.rateExp)||0;if(e>0&&a>0&&Math.abs(a-e)>0.001)return' <span class="pill late">⚠ Tarifa</span>';return'';}
 
@@ -7792,6 +7797,65 @@ Object.assign(I18N.es, {
   'intel.datecount.all': '{total} vuelos · todo el histórico',
   'tz.plusday': '+1 día',
   'tz.minusday': '−1 día',
+  'tempviol.where.origin': 'ORIGEN',
+  'tempviol.where.miami': 'MIAMI',
+  'tempviol.resp.agency': 'carguera',
+  'tempviol.resp.miami': 'transporte en Miami (MAS)',
+  'tempviol.below': 'por DEBAJO',
+  'tempviol.above': 'por ENCIMA',
+  'tempviol.txt': 'Temp. {where} <strong>{c}°C / {f}°F</strong> {dir} del rango ({min}–{max}°C) — responsable: {resp}',
+  'login.err.required': 'Ingresa tu correo y contraseña.',
+  'login.entering': 'Entrando…',
+  'login.err.failed': 'No se pudo iniciar sesión',
+  'login.err.badcreds': 'correo o contraseña incorrectos.',
+  'autostatus.processdone': 'PROCESO TERMINADO (confirmado manualmente)',
+  'autostatus.arriveddest': 'LLEGÓ A DESTINO (confirmado manualmente)',
+  'autostatus.noetd': 'Sin ETD',
+  'autostatus.delayed.arrived': 'DEMORADO (llegó {h}h tarde)',
+  'autostatus.arrived.ontime': 'ARRIBADO (a tiempo)',
+  'autostatus.arrived.late': 'ARRIBADO ({h}h tarde)',
+  'autostatus.arrived': 'ARRIBADO',
+  'autostatus.transit.flying': 'EN TRÁNSITO (volando)',
+  'autostatus.arrived.completed': 'ARRIBADO (vuelo completado)',
+  'autostatus.delayed.notdeparted': 'RETRASADO (no despega, {h}h de retraso)',
+  'autostatus.scheduled': 'PROGRAMADO (aún no despega)',
+  'autostatus.transit.enroute': 'EN TRÁNSITO (en ruta)',
+  'autostatus.arrived.estimated': 'ARRIBADO (llegada estimada, a tiempo)',
+  'autostatus.delayed.pasteta': 'DEMORADO ({h}h después del ETA)',
+  'autostatus.transit.slightdelay': 'EN TRÁNSITO (retraso leve, {h}h)',
+  'autostatus.transit.departed': 'EN TRÁNSITO (despegó)',
+  'live.title': 'Estado en Vivo',
+  'live.autostatus.title': 'Estado automático (calculado por horario)',
+  'live.now': 'Ahora',
+  'live.querying': 'Consultando estado real en AviationStack…',
+  'live.nokey.explain': 'El estado de arriba se calcula con el ETD/ETA registrado. Para <strong>arribos reales confirmados</strong> (dato oficial del aeropuerto), agrega tu <strong>AviationStack API Key</strong> en Configuración — es el rastreo confiable de llegadas a Miami para MAS Customs.',
+  'tempcheck.origin': 'origen',
+  'tempcheck.below': 'En {where}: {c}°C está por DEBAJO del mínimo ({min}°C) — riesgo de congelación',
+  'tempcheck.above': 'En {where}: {c}°C está por ENCIMA del máximo ({max}°C) — riesgo para la flor',
+  'tempcheck.outofrange': 'Temperatura fuera del rango seguro ({min}–{max}°C)',
+  'tempcheck.inrange': 'Temperatura dentro del rango seguro ({min}–{max}°C).',
+  'boxestip.pending': 'Pendiente de confirmación por la agencia.',
+  'boxestip.complete': 'Confirmación completa — {n} cajas coinciden exactamente.',
+  'boxestip.missing.singular': 'Falta {n} caja — se enviaron {sent} pero la agencia confirmó {conf}.',
+  'boxestip.missing.plural': 'Faltan {n} cajas — se enviaron {sent} pero la agencia confirmó {conf}.',
+  'boxestip.extra.singular': 'Excedente de {n} caja — se enviaron {sent} pero la agencia confirmó {conf}.',
+  'boxestip.extra.plural': 'Excedente de {n} cajas — se enviaron {sent} pero la agencia confirmó {conf}.',
+  'drag.sectiontip': 'Arrastra para reordenar esta sección',
+  'erow.hint': 'Toca <strong style="color:var(--green);">+ Nuevo</strong> para registrar tu primer envío, o carga vuelos de ejemplo en Configuración.',
+  'audit.note.arrivedconfirmed': 'Arribo confirmado como llegada real (botón Confirmar)',
+  'aifab.title': 'Asistente IA — pregúntale a tus datos',
+  'costtip.weight': 'peso',
+  'costtip.valuation': 'valuación',
+  'costtip.tax': 'impuesto',
+  'costtip.agent': 'agente',
+  'costtip.carrier': 'carrier',
+  'costtip.totalprepaid': 'Total prepagado',
+  'costtip.mismatch': 'El total calculado (${total}) no coincide con el impreso en el AWB (${awb}).',
+  'costtip.difference': 'Diferencia: ${sign}{dif}. Revisa los cargos — puede faltar un concepto o estar duplicado.',
+  'costtip.flatrate': 'tarifa única, sin MYC/ESC',
+  'costtip.ratemismatch': 'Diferencia de tarifa: real ${real}/kg{detalle} vs esperada ${exp}/kg (dif: ${dif})',
+  'time.pm': 'p.m.',
+  'time.am': 'a.m.',
   /*I18N_ES_END*/
 });
 Object.assign(I18N.en, {
@@ -8770,6 +8834,65 @@ Object.assign(I18N.en, {
   'intel.datecount.all': '{total} flights · entire history',
   'tz.plusday': '+1 day',
   'tz.minusday': '−1 day',
+  'tempviol.where.origin': 'ORIGIN',
+  'tempviol.where.miami': 'MIAMI',
+  'tempviol.resp.agency': 'forwarder',
+  'tempviol.resp.miami': 'Miami transport (MAS)',
+  'tempviol.below': 'BELOW',
+  'tempviol.above': 'ABOVE',
+  'tempviol.txt': 'Temp. {where} <strong>{c}°C / {f}°F</strong> {dir} the range ({min}–{max}°C) — responsible: {resp}',
+  'login.err.required': 'Enter your email and password.',
+  'login.entering': 'Signing in…',
+  'login.err.failed': 'Could not sign in',
+  'login.err.badcreds': 'incorrect email or password.',
+  'autostatus.processdone': 'PROCESS COMPLETE (confirmed manually)',
+  'autostatus.arriveddest': 'ARRIVED AT DESTINATION (confirmed manually)',
+  'autostatus.noetd': 'No ETD',
+  'autostatus.delayed.arrived': 'DELAYED (arrived {h}h late)',
+  'autostatus.arrived.ontime': 'ARRIVED (on time)',
+  'autostatus.arrived.late': 'ARRIVED ({h}h late)',
+  'autostatus.arrived': 'ARRIVED',
+  'autostatus.transit.flying': 'IN TRANSIT (flying)',
+  'autostatus.arrived.completed': 'ARRIVED (flight completed)',
+  'autostatus.delayed.notdeparted': 'DELAYED (not departed, {h}h late)',
+  'autostatus.scheduled': 'SCHEDULED (not departed yet)',
+  'autostatus.transit.enroute': 'IN TRANSIT (en route)',
+  'autostatus.arrived.estimated': 'ARRIVED (estimated arrival, on time)',
+  'autostatus.delayed.pasteta': 'DELAYED ({h}h after ETA)',
+  'autostatus.transit.slightdelay': 'IN TRANSIT (slight delay, {h}h)',
+  'autostatus.transit.departed': 'IN TRANSIT (departed)',
+  'live.title': 'Live Status',
+  'live.autostatus.title': 'Automatic status (estimated by schedule)',
+  'live.now': 'Now',
+  'live.querying': 'Querying real status on AviationStack…',
+  'live.nokey.explain': 'The status above is estimated from the recorded ETD/ETA. For <strong>confirmed real arrivals</strong> (official airport data), add your <strong>AviationStack API Key</strong> in Settings — it\'s the reliable way to track Miami arrivals for MAS Customs.',
+  'tempcheck.origin': 'origin',
+  'tempcheck.below': 'At {where}: {c}°C is BELOW the minimum ({min}°C) — risk of freezing',
+  'tempcheck.above': 'At {where}: {c}°C is ABOVE the maximum ({max}°C) — risk to the flowers',
+  'tempcheck.outofrange': 'Temperature outside the safe range ({min}–{max}°C)',
+  'tempcheck.inrange': 'Temperature within the safe range ({min}–{max}°C).',
+  'boxestip.pending': 'Pending confirmation from the agency.',
+  'boxestip.complete': 'Confirmation complete — {n} boxes match exactly.',
+  'boxestip.missing.singular': '{n} box missing — {sent} were sent but the agency confirmed {conf}.',
+  'boxestip.missing.plural': '{n} boxes missing — {sent} were sent but the agency confirmed {conf}.',
+  'boxestip.extra.singular': 'Surplus of {n} box — {sent} were sent but the agency confirmed {conf}.',
+  'boxestip.extra.plural': 'Surplus of {n} boxes — {sent} were sent but the agency confirmed {conf}.',
+  'drag.sectiontip': 'Drag to reorder this section',
+  'erow.hint': 'Tap <strong style="color:var(--green);">+ New</strong> to log your first shipment, or load sample flights in Settings.',
+  'audit.note.arrivedconfirmed': 'Arrival confirmed as real landing (Confirm button)',
+  'aifab.title': 'AI Assistant — ask your data',
+  'costtip.weight': 'weight',
+  'costtip.valuation': 'valuation',
+  'costtip.tax': 'tax',
+  'costtip.agent': 'agent',
+  'costtip.carrier': 'carrier',
+  'costtip.totalprepaid': 'Total prepaid',
+  'costtip.mismatch': 'The calculated total (${total}) does not match the one printed on the AWB (${awb}).',
+  'costtip.difference': 'Difference: ${sign}{dif}. Check the charges — a line item may be missing or duplicated.',
+  'costtip.flatrate': 'flat rate, no MYC/ESC',
+  'costtip.ratemismatch': 'Rate mismatch: actual ${real}/kg{detalle} vs expected ${exp}/kg (diff: ${dif})',
+  'time.pm': 'PM',
+  'time.am': 'AM',
   /*I18N_EN_END*/
 });
 function T(key){
@@ -8826,7 +8949,7 @@ window.onload = function() {
   initAuth();
 };
 </script>
-<button id="ai-fab" onclick="go('assistant')" title="Asistente IA — pregúntale a tus datos" style="position:fixed;bottom:22px;right:22px;width:52px;height:52px;border-radius:50%;background:var(--green);color:#fff;border:none;box-shadow:0 4px 14px rgba(27,122,62,.4);cursor:pointer;font-size:22px;z-index:900;display:flex;align-items:center;justify-content:center;transition:transform .15s;" onmouseover="this.style.transform='scale(1.08)'" onmouseout="this.style.transform='scale(1)'">💬</button>
+<button id="ai-fab" onclick="go('assistant')" title="Asistente IA — pregúntale a tus datos" data-i18n-title="aifab.title" style="position:fixed;bottom:22px;right:22px;width:52px;height:52px;border-radius:50%;background:var(--green);color:#fff;border:none;box-shadow:0 4px 14px rgba(27,122,62,.4);cursor:pointer;font-size:22px;z-index:900;display:flex;align-items:center;justify-content:center;transition:transform .15s;" onmouseover="this.style.transform='scale(1.08)'" onmouseout="this.style.transform='scale(1)'">💬</button>
 <button id="help-fab" onclick="toggleHelp()" title="Ayuda — cómo usar TrackFlow Air" style="position:fixed;bottom:84px;right:22px;width:52px;height:52px;border-radius:50%;background:var(--surf);color:var(--green);border:2px solid var(--green);box-shadow:0 4px 14px rgba(0,0,0,.15);cursor:pointer;font-size:24px;font-weight:800;z-index:900;display:flex;align-items:center;justify-content:center;transition:transform .15s;" onmouseover="this.style.transform='scale(1.08)'" onmouseout="this.style.transform='scale(1)'">?</button>
 <div id="help-panel" style="display:none;position:fixed;bottom:146px;right:22px;width:340px;max-width:calc(100vw - 44px);max-height:70vh;overflow-y:auto;background:var(--surf);border:1px solid var(--border);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.2);z-index:901;padding:0;">
   <div style="padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--surf);border-radius:14px 14px 0 0;">
