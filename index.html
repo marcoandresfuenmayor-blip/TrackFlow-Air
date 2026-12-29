@@ -857,7 +857,8 @@ tr.dr:hover td{background:var(--lightgreen);cursor:pointer;}
                 <button class="btn pr" onclick="exportBackup()" style="width:100%;margin-bottom:6px;" data-i18n="set.backup.export">💾 Exportar respaldo completo</button>
                 <label class="btn" style="width:100%;text-align:center;cursor:pointer;display:block;margin-bottom:6px;"><span data-i18n="set.backup.restore">📥 Restaurar desde respaldo</span><input type="file" accept=".json" onchange="importBackup(this)" style="display:none;"></label>
                 <button class="btn danger" onclick="purgePODs()" style="width:100%;margin-bottom:6px;" data-i18n="set.backup.purgepods">🗑 Liberar espacio (borrar PODs adjuntos)</button>
-                <button class="btn danger" onclick="purgeAWBs()" style="width:100%;" data-i18n="set.backup.purgeawbs">🗑 Liberar espacio (borrar PDF de AWB guardados)</button>
+                <button class="btn danger" onclick="purgeAWBs()" style="width:100%;margin-bottom:6px;" data-i18n="set.backup.purgeawbs">🗑 Liberar espacio (borrar PDF de AWB guardados)</button>
+                <button class="btn danger" onclick="purgeInvoices()" style="width:100%;" data-i18n="set.backup.purgeinvoices">🗑 Liberar espacio (borrar facturas guardadas)</button>
               </div>
             </div>
           </div>
@@ -1339,7 +1340,8 @@ function persistDB() {
           + T('storagealert.body')+' '
           + '<button class="btn xs" style="margin-top:6px;" onclick="exportBackup()">💾 '+T('storagealert.exportnow')+'</button> '
           + '<button class="btn xs danger" style="margin-top:6px;" onclick="purgePODs()">🗑 '+T('storagealert.deletepods')+'</button> '
-          + '<button class="btn xs danger" style="margin-top:6px;" onclick="purgeAWBs()">🗑 '+T('storagealert.deleteawbs')+'</button>';
+          + '<button class="btn xs danger" style="margin-top:6px;" onclick="purgeAWBs()">🗑 '+T('storagealert.deleteawbs')+'</button> '
+          + '<button class="btn xs danger" style="margin-top:6px;" onclick="purgeInvoices()">🗑 '+T('storagealert.deleteinvoices')+'</button>';
       }
     } else {
       console.error('Error al guardar:', e);
@@ -1383,6 +1385,20 @@ async function purgeAWBs() {
     toast(T('toast.awbpdffreed').replace('{n}', withAwb.length), 'ok');
   }
   for (var i=0; i<withAwb.length; i++) { await saveFlight_SP(withAwb[i]); }
+}
+// Igual que purgeAWBs, pero para las facturas (invoice) que el script de Gmail adjunta solo —
+// mismo mecanismo de almacenamiento (base64 dentro de `extra`), mismo presupuesto de ~5MB.
+async function purgeInvoices() {
+  var withInv = DB.flights.filter(function(f){ return f.invoiceUrl && f.invoiceUrl.indexOf('data:') === 0; });
+  if (!withInv.length) { toast(T('toast.noinvoices'), 'ok'); return; }
+  if (!confirm(T('confirm.deleteinvoices').replace('{n}', withInv.length))) return;
+  withInv.forEach(function(f){ f.invoiceUrl = ''; f.invoiceName = ''; });
+  if (persistDB()) {
+    var banner = document.getElementById('storage-alert'); if (banner) banner.style.display = 'none';
+    renderScreen(screen);
+    toast(T('toast.invoicesfreed').replace('{n}', withInv.length), 'ok');
+  }
+  for (var i=0; i<withInv.length; i++) { await saveFlight_SP(withInv[i]); }
 }
 
 // ══ NOTIFICACIONES POR CORREO (EmailJS) ══
@@ -2391,8 +2407,14 @@ function extractAWBFields(text) {
   if (awbMatch) result.awb = awbMatch[1] + '-' + awbMatch[2];
 
   // ── AGENCIA DE CARGA ── "Issuing Carrier's Agent Name and City" seguido del nombre
-  var agencyMatch = clean.match(/Issuing\s*Carrier's?\s*Agent\s*Name\s*and\s*City\s+([A-Z][A-Z0-9\s\+\.,&]{3,40}?)(?:\s+Troncal|\s+Accounting|\s+\d{3,}|\s+Agent's)/i);
-  if (agencyMatch) result.agencyName = agencyMatch[1].trim();
+  // 14-dic-2026: en el layout Kuehne+Nagel, el rótulo de la caja de "Accounting Information"
+  // (de la columna vecina) queda intercalado justo ANTES del nombre real de la agencia
+  // ("...Agent Name and City Accounting Information KUEHNE + NAGEL SA, Troncal..."), y como
+  // "Accounting" ya era uno de los cortes válidos de la captura, el resultado se quedaba con
+  // "Accounting Information KUEHNE + NAGEL SA," pegado por delante. Se salta ese texto antes
+  // de capturar el nombre real, si aparece justo ahí.
+  var agencyMatch = clean.match(/Issuing\s*Carrier's?\s*Agent\s*Name\s*and\s*City\s+(?:Accounting\s+Information\s+)?([A-Z][A-Z0-9\s\+\.,&]{3,40}?)(?:\s+Troncal|\s+Accounting|\s+\d{3,}|\s+Agent's)/i);
+  if (agencyMatch) result.agencyName = agencyMatch[1].trim().replace(/,$/, '');
   // Layout LATAM/Colombia: el nombre de la carguera va entre el nº AWB y su NIT
   // ("985-63760550 K&M HANDLING COLOMBIA SAS 900973730-8")
   if (!result.agencyName) {
@@ -2464,6 +2486,23 @@ function extractAWBFields(text) {
       if (!result.chargeable_weight) result.chargeable_weight = parseFloat(tableMatchNoClass[3]);
       if (!result.rate) result.rate = parseFloat(tableMatchNoClass[4]);
       if (!result.weight_charge) result.weight_charge = parseFloat(tableMatchNoClass[5]);
+    }
+  }
+
+  // 14-dic-2026: layout Kuehne+Nagel con AVIANCA CARGO — el extractor de texto del PDF separa
+  // los encabezados de columna ("Rate Class Kg lb Chargeable Weight Commodity Item") y los
+  // intercala ENTRE el peso bruto y el facturable ("403 k CN 482"), y de nuevo entre el
+  // facturable y la tarifa/total ("482 Rate Nature... Total Charge 1.29") — ninguno de los 3
+  // patrones de arriba, que esperan la fila completa pegada, logra leer nada en este caso (ni
+  // siquiera el peso facturable, que terminaba usando por defecto el mismo valor que el bruto).
+  // Como mínimo, "pesobruto k CLASE pesofacturable" sí queda junto — se captura eso solo, y el
+  // cargo/tarifa se arman más abajo con los cálculos de respaldo (tarifa = cargo ÷ facturable)
+  // una vez que el cargo de peso se encuentra por su propio rótulo ("Weight Charge").
+  if (!result.chargeable_weight) {
+    var grossClassCharge = clean.match(/(\d{3,6}(?:\.\d+)?)\s*[kK]\s+([A-Z]{1,2})\s+(\d{3,6}(?:\.\d+)?)\b/);
+    if (grossClassCharge) {
+      if (!result.gross_weight) result.gross_weight = parseFloat(grossClassCharge[1]);
+      result.chargeable_weight = parseFloat(grossClassCharge[3]);
     }
   }
 
@@ -2556,6 +2595,15 @@ function extractAWBFields(text) {
   // Si tenemos bruto pero no facturable, usar el bruto
   if (!result.chargeable_weight && result.gross_weight) result.chargeable_weight = result.gross_weight;
 
+  // 14-dic-2026: si la fila de carga quedó incompleta (ver el layout Kuehne+Nagel/Avianca de
+  // arriba, donde la tarifa y el cargo de peso quedan separados del resto de la fila por los
+  // encabezados de columna intercalados), el cargo de peso casi siempre se puede recuperar
+  // igual por su propio rótulo ("Weight Charge 621.78") en el cuadro de Prepaid/Collect.
+  if (!result.weight_charge) {
+    var wChargeLabel = clean.match(/Weight\s*Charge\D{0,15}?(\d{1,7}\.\d{1,2})/i);
+    if (wChargeLabel) result.weight_charge = parseFloat(wChargeLabel[1]);
+  }
+
   // Tarifa por cálculo si aún falta (tarifa = cargo peso ÷ peso facturable)
   if ((!result.rate || result.rate <= 0) && result.weight_charge && result.chargeable_weight) {
     var calcRate = result.weight_charge / result.chargeable_weight;
@@ -2604,6 +2652,13 @@ function extractAWBFields(text) {
   var escMatch = clean.match(/ESC\s*:?\s*(?:US\$|USD|\$)?\s*(\d+\.\d{1,3})/i);
   if (escMatch) result.esc = parseFloat(escMatch[1]);
 
+  // 14-dic-2026: el layout K&M también trae un recargo "FS" (Fuel Surcharge) con el mismo
+  // formato de dos puntos ("FS : USD 1463.70") que no estaba contemplado — se agrega igual
+  // que MAA/AWC/MYC/ESC. Se exige el ":" pegado al código (sin "?") porque "FS" son solo 2
+  // letras y, sin ese freno, podría enganchar por error con cualquier otro texto del documento.
+  var fsMatch = clean.match(/\bFS\s*:\s*(?:US\$|USD|\$)?\s*(\d+\.\d{1,3})/i);
+  if (fsMatch) result.fs = parseFloat(fsMatch[1]);
+
   // ── Other Charges Due Carrier / Agent ──
   var carrierMatch = clean.match(/Total\s*Other\s*Charges\s*Due\s*Carrier\D{0,10}?(\d+\.\d{1,2})/i);
   if (carrierMatch) result.other_carrier = parseFloat(carrierMatch[1]);
@@ -2617,11 +2672,16 @@ function extractAWBFields(text) {
     if (result.other_agent === undefined) result.other_agent = parseFloat(dueBoth[1]);
     if (result.other_carrier === undefined) result.other_carrier = parseFloat(dueBoth[2]);
   }
-  // Layout LATAM: cargo AWC explícito "AWC: USD 25.00" (va al carrier) — tolera "AWC : USD 25.00"
-  // (espacio antes de los dos puntos, como en K&M)
+  // 14-dic-2026: antes, si no se encontraba la frase completa "Total Other Charges Due Carrier"
+  // junto a su número (pasa en el layout K&M, donde esa frase queda partida en dos rótulos
+  // repetidos "Due Carrier:" separados del valor), se usaba el cargo AWC solo como si fuera
+  // el total completo del carrier — eso quedaba corto cuando la guía trae más de un recargo
+  // de carrier a la vez (ej. K&M: FS + ESC + AWC). Ahora, en ese caso, se suman todos los
+  // recargos de carrier que sí se lograron reconocer por separado (FS, ESC, AWC — MAA es
+  // siempre del agente, nunca entra acá) — más completo que tomar solo uno.
   if (result.other_carrier === undefined) {
-    var awcUsd = clean.match(/AWC\s*:?\s*(?:US\$|USD|\$)?\s*(\d+(?:\.\d{1,2})?)/i);
-    if (awcUsd) result.other_carrier = parseFloat(awcUsd[1]);
+    var carrierSum = (result.fs || 0) + (result.esc || 0) + (result.awc || 0);
+    if (carrierSum > 0) result.other_carrier = parseFloat(carrierSum.toFixed(2));
   }
   // Layout Laser (Copy 8): el total del agente se imprime ANTES de la etiqueta "Due Carrier"
   // ("... 43.00 Total Other Charges Due Carrier" sin número después = es del agente)
@@ -5546,6 +5606,13 @@ function viewAWBByFlight(id) {
   if (!f || !f.awbUrl) { toast(T('toast.noawbpdf'), 'err'); return; }
   viewPOD(f.awbUrl, f.awbName); // mismo visor genérico que usa el POD (título/nombre por parámetro)
 }
+// La factura (invoice) nunca se sube a mano desde este formulario — llega sola, adjuntada por el
+// script de Gmail cuando lee el correo de K&M (ver Code.gs: fetchKMFields_). Acá solo se muestra.
+function viewInvoiceByFlight(id) {
+  var f = DB.flights.find(function(x){ return x.id === id; });
+  if (!f || !f.invoiceUrl) { toast(T('toast.noinvoice'), 'err'); return; }
+  viewPOD(f.invoiceUrl, f.invoiceName);
+}
 function viewPOD(dataUri, name) {
   if (!dataUri) { toast(T('toast.nopod'), 'err'); return; }
   try {
@@ -6424,7 +6491,7 @@ function renderFlights(){
   var tb=document.getElementById('flights-tbody');tb.innerHTML='';
   if(!filtered.length){tb.innerHTML=erow(26, flsSearch ? T('fl.nomatch').replace('{q}',esc(flsSearch)) : T('fl.noflights'));return;}
   filtered.forEach(function(f){
-    var pod=(f.podUrl?'<button type="button" class="btn xs pr" onclick="event.stopPropagation();viewPODByFlight(\''+f.id+'\')">📄 POD</button>':'')+(f.awbUrl?'<button type="button" class="btn xs pr" style="margin-left:4px;" onclick="event.stopPropagation();viewAWBByFlight(\''+f.id+'\')">📄 AWB</button>':'');
+    var pod=(f.podUrl?'<button type="button" class="btn xs pr" onclick="event.stopPropagation();viewPODByFlight(\''+f.id+'\')">📄 POD</button>':'')+(f.awbUrl?'<button type="button" class="btn xs pr" style="margin-left:4px;" onclick="event.stopPropagation();viewAWBByFlight(\''+f.id+'\')">📄 AWB</button>':'')+(f.invoiceUrl?'<button type="button" class="btn xs pr" style="margin-left:4px;" onclick="event.stopPropagation();viewInvoiceByFlight(\''+f.id+'\')">📄 Invoice</button>':'');
     if (!pod) pod = '—';
     var guiaCell=commodityCell(f);
     var rateClass=f.rate&&f.rateExp&&Math.abs(parseFloat(f.rate)-parseFloat(f.rateExp))>0.001?'style="color:var(--red);font-weight:700;"':'';
@@ -6577,13 +6644,14 @@ function renderSettingsPage(){
     var si = storageInfo();
     var podCount = DB.flights.filter(function(f){ return f.podUrl && f.podUrl.indexOf('data:')===0; }).length;
     var awbCount = DB.flights.filter(function(f){ return f.awbUrl && f.awbUrl.indexOf('data:')===0; }).length;
+    var invCount = DB.flights.filter(function(f){ return f.invoiceUrl && f.invoiceUrl.indexOf('data:')===0; }).length;
     var barColor = si.pct >= 85 ? 'var(--red)' : (si.pct >= 60 ? '#F59E0B' : 'var(--green)');
     meter.innerHTML = '<div style="display:flex;justify-content:space-between;margin-bottom:4px;">'
       + '<span>'+T('settings.storage.used')+': <strong>' + si.kb + ' KB</strong> '+T('settings.storage.of')+' ~5000 KB</span>'
       + '<strong style="color:' + barColor + ';">' + si.pct + '%</strong></div>'
       + '<div style="height:7px;background:var(--border);border-radius:4px;overflow:hidden;">'
       + '<div style="height:100%;width:' + si.pct + '%;background:' + barColor + ';border-radius:4px;"></div></div>'
-      + '<div style="font-size:10px;color:var(--t3);margin-top:4px;">' + DB.flights.length + ' '+T('nav.flights').toLowerCase()+' · ' + podCount + ' '+T('settings.storage.podsattached')+' · ' + awbCount + ' '+T('settings.storage.awbssaved')
+      + '<div style="font-size:10px;color:var(--t3);margin-top:4px;">' + DB.flights.length + ' '+T('nav.flights').toLowerCase()+' · ' + podCount + ' '+T('settings.storage.podsattached')+' · ' + awbCount + ' '+T('settings.storage.awbssaved')+' · ' + invCount + ' '+T('settings.storage.invoicessaved')
       + (si.pct >= 60 ? ' · <strong style="color:'+barColor+';">'+T('settings.storage.freeup')+'</strong>' : '') + '</div>';
     // Estado del último respaldo (copia extra opcional en .json — los datos reales ya están en Supabase)
     var dsb = daysSinceBackup();
@@ -6621,7 +6689,7 @@ function openDetail(id){
   document.getElementById('detail-title').textContent=(titleParts.length?titleParts.join(' · '):T('detail.titlefallback'))+' — '+T('detail.titlesuffix');
   var R=function(k,v){return'<div class="drow"><span class="dk">'+k+'</span><span class="dv">'+v+'</span></div>';};
   var S=function(t){return'<div class="dsec">'+t+'</div>';};
-  var b=S(T('detail.sec.flight'))+R(T('fl.col.flightnum'),'<span style="font-family:var(--mono);font-weight:700;color:var(--green);font-size:14px;">'+esc(f.num)+'</span>'+(f.departureDay?' <span style="font-size:10px;color:var(--t3);">('+T('detail.departs.day').replace('{d}',f.departureDay)+')</span>':''))+R(T('fl.col.airline'),esc(f.airline))+R(T('detail.route'),esc(f.origin)+' → '+esc(f.dest))+R(T('fl.col.etd'),fmtD(f.etd)+(f.etd?' <span style="font-size:10px;color:var(--t3);">('+fmtTimeInTZ(f.etd,originTZ(f).tz)+' '+originTZ(f).label+')</span>':''))+R(T('fl.col.eta'),fmtD(f.eta)+(f.eta?'<div style="font-size:10px;color:var(--t3);margin-top:2px;">🛬 '+arrivalBothZones(f.eta)+'</div>':''))+R(T('fl.col.status'),'<span class="pill '+f.status+'">'+sl(f.status)+'</span>')+R(T('detail.priority'),esc(f.priority))+R(T('detail.createdby'),f.createdby?'<strong style="color:var(--green);">'+esc(f.createdby)+'</strong>':'—')+R(T('detail.modified'),esc(f.modifiedAt||'—'))+S(T('detail.sec.agency'))+R(T('detail.agency.forwarder'),'<strong>'+esc(f.agName||'—')+'</strong>')+R(T('detail.contact'),esc(f.agcontact||'—'))+R(T('detail.phone'),esc(f.agphone||'—'))+R('Email',esc(f.agemail||'—'))+R(T('fl.col.awb'),'<span style="font-family:var(--mono);color:var(--green);">'+esc(f.awb||'—')+'</span>')+R(T('detail.awbpdf'),f.awbUrl?'<a href="#" onclick="event.preventDefault();viewAWBByFlight(\''+f.id+'\')" style="color:var(--green);font-weight:700;">📄 '+T('detail.viewdownload')+' '+esc(f.awbName||'AWB')+'</a>':T('detail.notsaved'))+S(T('detail.sec.boxcount'))+R(T('audit.lbl.bsent'),f.bsent)+R(T('audit.lbl.bconf'),'<strong style="color:var(--green2);">'+f.bconf+'</strong>')+R(T('detail.boxmissing'),fmtBoxDiff(f.bmiss))+R(T('detail.confstatus'),'<span class="pill '+f.confst+'">'+cl(f.confst)+'</span>')+S(T('detail.sec.cargo'))+R(T('detail.grossweight'),f.weight?f.weight+' kg':'—')+R(T('detail.chargeableweight'),f.cweight?f.cweight+' kg':'—')+R(T('detail.fbe'),f.fbe>0?'<strong>'+f.fbe+'</strong> '+T('detail.boxesequiv'):'—')+R(T('detail.cargotype'),esc(f.ctype||'—'))+R(T('detail.handling'),esc(f.handling||'—'))+R(T('detail.waybilltype'),commodityCell(f))+R(T('detail.hscode'),esc(f.hs||'—'))+tempDetailRows(f)+reprogDetailRows(f)+S(T('detail.sec.financial'))+R(T('detail.ratebase'),f.rateBase?'$'+parseFloat(f.rateBase).toFixed(3):(f.rate?'$'+parseFloat(f.rate).toFixed(3):'—'))+R('MYC/kg',f.myc?'$'+parseFloat(f.myc).toFixed(3):'—')+R('ESC/kg',f.esc?'$'+parseFloat(f.esc).toFixed(3):'—')+R('<strong>'+T('detail.rateeffective')+'</strong>',f.rate?'<strong style="color:var(--green);">$'+parseFloat(f.rate).toFixed(3)+'</strong>':'—')+R(T('nf.rateexp.label'),f.rateExp?'<span style="color:'+(f.rate&&Math.abs(parseFloat(f.rate)-parseFloat(f.rateExp))>0.001?'var(--red)':'var(--green)')+'">$'+parseFloat(f.rateExp).toFixed(3)+'</span>':'—')+R(T('detail.wcharge'),f.wcharge?'$'+parseFloat(f.wcharge).toFixed(2):'—')+R('MAA',f.maa?'$'+parseFloat(f.maa).toFixed(2):'—')+R('AWC',f.awc?'$'+parseFloat(f.awc).toFixed(2):'—')+R(T('detail.others.agent'),f.ochagent?'$'+parseFloat(f.ochagent).toFixed(2):'—')+R(T('detail.others.carrier'),f.ochcarrier?'$'+parseFloat(f.ochcarrier).toFixed(2):'—')+R('<strong>'+T('detail.totalprepaid')+'</strong>',f.totalpaid?'<strong style="color:var(--green2);font-size:15px;">$'+parseFloat(f.totalpaid).toFixed(2)+'</strong>':'—')+R(T('detail.totalcollect'),f.totalcoll?'$'+parseFloat(f.totalcoll).toFixed(2):'$0.00')+S(T('detail.sec.shipper'))+R(T('detail.shipper'),esc(f.sname||'Jet Fresh Flowers Distributors'))+R(T('nf.consignee.label'),'<strong>'+esc(f.consignee||'—')+'</strong>')+S(T('detail.sec.statusconfirm'))+R(T('detail.currentstatus'),'<span class="pill '+f.status+'">'+sl(f.status)+'</span>'+(f.manualDelivered?' <span style="font-size:10px;color:var(--green);">✓ '+T('detail.confirmedmanually')+'</span>':' <span style="font-size:10px;color:var(--t3);">('+T('detail.automatic')+')</span>'))+R(T('detail.arriveddest'),f.arrived?'<strong style="color:var(--green);">✓ '+T('common.yes')+'</strong>':'<span style="color:var(--t3);">'+T('detail.notconfirmed')+'</span>')+R(T('detail.processcompleted'),f.completed?'<strong style="color:var(--green);">✓ '+T('common.yes')+'</strong>':'<span style="color:var(--t3);">'+T('common.no')+'</span>')+R(T('detail.actualarrivaltime'),f.arrivedTime?fmtD(f.arrivedTime):'—')+R(T('detail.temp.notes'),f.statusNotes?esc(f.statusNotes):'—')+S(T('detail.sec.qc'))+R(T('nf.bdamaged.label'),f.bdamaged>0?'<strong style="color:var(--red);">'+f.bdamaged+'</strong>':'0')+R(T('nf.blost.label'),f.blost>0?'<strong style="color:var(--red);">'+f.blost+'</strong>':'0')+R(T('nf.busda.label'),f.busda>0?'<strong style="color:#B45309;">'+f.busda+'</strong>':'0')+R(T('detail.usdareleased'),f.busdaReleased>0?'<strong style="color:var(--green);">'+f.busdaReleased+'</strong>':'0')+R(T('detail.usdastatus'),f.usdaFreed?'<strong style="color:var(--green);">✅ '+T('detail.usda.released')+'</strong>':(f.usdaHold?'<strong style="color:#B45309;">🛃 '+T('detail.usda.onhold')+'</strong>':'<span style="color:var(--t3);">'+T('detail.usda.none')+'</span>'))+R(T('detail.usdareleasetime'),f.usdaFreedTime?fmtD(f.usdaFreedTime):'—')+R(T('detail.qcnotes'),f.qcNotes?esc(f.qcNotes):'—')+S(T('detail.sec.claim'))+R(T('nf.claimstatus.label'),claimLabel(f.claimStatus))+R(T('detail.claimamount'),f.claimAmount>0?'<strong>'+fmt$(f.claimAmount)+'</strong>':'—')+R(T('detail.claimrecovered'),f.claimRecovered>0?'<strong style="color:var(--green);">'+fmt$(f.claimRecovered)+'</strong>':'—')+R(T('detail.claimref'),f.claimRef?esc(f.claimRef):'—')+R(T('detail.claimsubmitted'),f.claimDate?esc(f.claimDate):'—')+R(T('detail.claimdeadline'),claimDeadlineTxt(f))+R(T('detail.claimnotes'),f.claimNotes?esc(f.claimNotes):'—')+S(T('detail.sec.pod'))+R(T('detail.poddoc'),f.podUrl?'<a href="#" onclick="event.preventDefault();viewPODByFlight(\''+f.id+'\')" style="color:var(--green);font-weight:700;">📄 '+T('detail.viewdownload')+' '+esc(f.podName||'POD')+'</a>':T('detail.nopod'));
+  var b=S(T('detail.sec.flight'))+R(T('fl.col.flightnum'),'<span style="font-family:var(--mono);font-weight:700;color:var(--green);font-size:14px;">'+esc(f.num)+'</span>'+(f.departureDay?' <span style="font-size:10px;color:var(--t3);">('+T('detail.departs.day').replace('{d}',f.departureDay)+')</span>':''))+R(T('fl.col.airline'),esc(f.airline))+R(T('detail.route'),esc(f.origin)+' → '+esc(f.dest))+R(T('fl.col.etd'),fmtD(f.etd)+(f.etd?' <span style="font-size:10px;color:var(--t3);">('+fmtTimeInTZ(f.etd,originTZ(f).tz)+' '+originTZ(f).label+')</span>':''))+R(T('fl.col.eta'),fmtD(f.eta)+(f.eta?'<div style="font-size:10px;color:var(--t3);margin-top:2px;">🛬 '+arrivalBothZones(f.eta)+'</div>':''))+R(T('fl.col.status'),'<span class="pill '+f.status+'">'+sl(f.status)+'</span>')+R(T('detail.priority'),esc(f.priority))+R(T('detail.createdby'),f.createdby?'<strong style="color:var(--green);">'+esc(f.createdby)+'</strong>':'—')+R(T('detail.modified'),esc(f.modifiedAt||'—'))+S(T('detail.sec.agency'))+R(T('detail.agency.forwarder'),'<strong>'+esc(f.agName||'—')+'</strong>')+R(T('detail.contact'),esc(f.agcontact||'—'))+R(T('detail.phone'),esc(f.agphone||'—'))+R('Email',esc(f.agemail||'—'))+R(T('fl.col.awb'),'<span style="font-family:var(--mono);color:var(--green);">'+esc(f.awb||'—')+'</span>')+R(T('detail.awbpdf'),f.awbUrl?'<a href="#" onclick="event.preventDefault();viewAWBByFlight(\''+f.id+'\')" style="color:var(--green);font-weight:700;">📄 '+T('detail.viewdownload')+' '+esc(f.awbName||'AWB')+'</a>':T('detail.notsaved'))+R(T('detail.invoicepdf'),f.invoiceUrl?'<a href="#" onclick="event.preventDefault();viewInvoiceByFlight(\''+f.id+'\')" style="color:var(--green);font-weight:700;">📄 '+T('detail.viewdownload')+' '+esc(f.invoiceName||'Invoice')+'</a>':T('detail.noinvoicesaved'))+S(T('detail.sec.boxcount'))+R(T('audit.lbl.bsent'),f.bsent)+R(T('audit.lbl.bconf'),'<strong style="color:var(--green2);">'+f.bconf+'</strong>')+R(T('detail.boxmissing'),fmtBoxDiff(f.bmiss))+R(T('detail.confstatus'),'<span class="pill '+f.confst+'">'+cl(f.confst)+'</span>')+S(T('detail.sec.cargo'))+R(T('detail.grossweight'),f.weight?f.weight+' kg':'—')+R(T('detail.chargeableweight'),f.cweight?f.cweight+' kg':'—')+R(T('detail.fbe'),f.fbe>0?'<strong>'+f.fbe+'</strong> '+T('detail.boxesequiv'):'—')+R(T('detail.cargotype'),esc(f.ctype||'—'))+R(T('detail.handling'),esc(f.handling||'—'))+R(T('detail.waybilltype'),commodityCell(f))+R(T('detail.hscode'),esc(f.hs||'—'))+tempDetailRows(f)+reprogDetailRows(f)+S(T('detail.sec.financial'))+R(T('detail.ratebase'),f.rateBase?'$'+parseFloat(f.rateBase).toFixed(3):(f.rate?'$'+parseFloat(f.rate).toFixed(3):'—'))+R('MYC/kg',f.myc?'$'+parseFloat(f.myc).toFixed(3):'—')+R('ESC/kg',f.esc?'$'+parseFloat(f.esc).toFixed(3):'—')+R('<strong>'+T('detail.rateeffective')+'</strong>',f.rate?'<strong style="color:var(--green);">$'+parseFloat(f.rate).toFixed(3)+'</strong>':'—')+R(T('nf.rateexp.label'),f.rateExp?'<span style="color:'+(f.rate&&Math.abs(parseFloat(f.rate)-parseFloat(f.rateExp))>0.001?'var(--red)':'var(--green)')+'">$'+parseFloat(f.rateExp).toFixed(3)+'</span>':'—')+R(T('detail.wcharge'),f.wcharge?'$'+parseFloat(f.wcharge).toFixed(2):'—')+R('MAA',f.maa?'$'+parseFloat(f.maa).toFixed(2):'—')+R('AWC',f.awc?'$'+parseFloat(f.awc).toFixed(2):'—')+R(T('detail.others.agent'),f.ochagent?'$'+parseFloat(f.ochagent).toFixed(2):'—')+R(T('detail.others.carrier'),f.ochcarrier?'$'+parseFloat(f.ochcarrier).toFixed(2):'—')+R('<strong>'+T('detail.totalprepaid')+'</strong>',f.totalpaid?'<strong style="color:var(--green2);font-size:15px;">$'+parseFloat(f.totalpaid).toFixed(2)+'</strong>':'—')+R(T('detail.totalcollect'),f.totalcoll?'$'+parseFloat(f.totalcoll).toFixed(2):'$0.00')+S(T('detail.sec.shipper'))+R(T('detail.shipper'),esc(f.sname||'Jet Fresh Flowers Distributors'))+R(T('nf.consignee.label'),'<strong>'+esc(f.consignee||'—')+'</strong>')+S(T('detail.sec.statusconfirm'))+R(T('detail.currentstatus'),'<span class="pill '+f.status+'">'+sl(f.status)+'</span>'+(f.manualDelivered?' <span style="font-size:10px;color:var(--green);">✓ '+T('detail.confirmedmanually')+'</span>':' <span style="font-size:10px;color:var(--t3);">('+T('detail.automatic')+')</span>'))+R(T('detail.arriveddest'),f.arrived?'<strong style="color:var(--green);">✓ '+T('common.yes')+'</strong>':'<span style="color:var(--t3);">'+T('detail.notconfirmed')+'</span>')+R(T('detail.processcompleted'),f.completed?'<strong style="color:var(--green);">✓ '+T('common.yes')+'</strong>':'<span style="color:var(--t3);">'+T('common.no')+'</span>')+R(T('detail.actualarrivaltime'),f.arrivedTime?fmtD(f.arrivedTime):'—')+R(T('detail.temp.notes'),f.statusNotes?esc(f.statusNotes):'—')+S(T('detail.sec.qc'))+R(T('nf.bdamaged.label'),f.bdamaged>0?'<strong style="color:var(--red);">'+f.bdamaged+'</strong>':'0')+R(T('nf.blost.label'),f.blost>0?'<strong style="color:var(--red);">'+f.blost+'</strong>':'0')+R(T('nf.busda.label'),f.busda>0?'<strong style="color:#B45309;">'+f.busda+'</strong>':'0')+R(T('detail.usdareleased'),f.busdaReleased>0?'<strong style="color:var(--green);">'+f.busdaReleased+'</strong>':'0')+R(T('detail.usdastatus'),f.usdaFreed?'<strong style="color:var(--green);">✅ '+T('detail.usda.released')+'</strong>':(f.usdaHold?'<strong style="color:#B45309;">🛃 '+T('detail.usda.onhold')+'</strong>':'<span style="color:var(--t3);">'+T('detail.usda.none')+'</span>'))+R(T('detail.usdareleasetime'),f.usdaFreedTime?fmtD(f.usdaFreedTime):'—')+R(T('detail.qcnotes'),f.qcNotes?esc(f.qcNotes):'—')+S(T('detail.sec.claim'))+R(T('nf.claimstatus.label'),claimLabel(f.claimStatus))+R(T('detail.claimamount'),f.claimAmount>0?'<strong>'+fmt$(f.claimAmount)+'</strong>':'—')+R(T('detail.claimrecovered'),f.claimRecovered>0?'<strong style="color:var(--green);">'+fmt$(f.claimRecovered)+'</strong>':'—')+R(T('detail.claimref'),f.claimRef?esc(f.claimRef):'—')+R(T('detail.claimsubmitted'),f.claimDate?esc(f.claimDate):'—')+R(T('detail.claimdeadline'),claimDeadlineTxt(f))+R(T('detail.claimnotes'),f.claimNotes?esc(f.claimNotes):'—')+S(T('detail.sec.pod'))+R(T('detail.poddoc'),f.podUrl?'<a href="#" onclick="event.preventDefault();viewPODByFlight(\''+f.id+'\')" style="color:var(--green);font-weight:700;">📄 '+T('detail.viewdownload')+' '+esc(f.podName||'POD')+'</a>':T('detail.nopod'));
   if(f.notes)b+=S(T('detail.sec.notes'))+R(T('detail.notes.plain'),esc(f.notes));
   document.getElementById('detail-body').innerHTML=b;
   document.getElementById('btn-del').onclick=async function(){if(confirm(T('confirm.deleteshipment'))){await deleteFlight_SP(id);closeModal('detail');toast(T('toast.deleted'),'ok');renderScreen(screen);updateBadges();}};
@@ -6754,7 +6822,7 @@ async function saveSettings(){
 function exportCSV(){
   if(!DB.flights.length){toast(T('export.noflights'),'err');return;}
   var h=T('csv.headers');
-  var rows=DB.flights.map(function(f){return[f.num,f.airline,f.origin,f.dest,f.etd,f.eta,f.agName,f.awb,f.bsent,f.bconf,f.bmiss,f.confst,f.status,f.weight,f.cweight,f.ctype,f.handling,f.commodity,f.hs,f.rate,f.rateExp,f.wcharge,f.maa,f.awc,f.myc,f.esc,f.ochagent,f.ochcarrier,f.totalpaid,f.totalcoll,f.sname,f.consignee,f.createdby,f.modifiedAt,f.podName,f.awbName,f.notes].map(function(v){return'"'+(v||'').toString().replace(/"/g,'""')+'"';}).join(',');});
+  var rows=DB.flights.map(function(f){return[f.num,f.airline,f.origin,f.dest,f.etd,f.eta,f.agName,f.awb,f.bsent,f.bconf,f.bmiss,f.confst,f.status,f.weight,f.cweight,f.ctype,f.handling,f.commodity,f.hs,f.rate,f.rateExp,f.wcharge,f.maa,f.awc,f.myc,f.esc,f.ochagent,f.ochcarrier,f.totalpaid,f.totalcoll,f.sname,f.consignee,f.createdby,f.modifiedAt,f.podName,f.awbName,f.invoiceName,f.notes].map(function(v){return'"'+(v||'').toString().replace(/"/g,'""')+'"';}).join(',');});
   var blob=new Blob([[h].concat(rows).join('\n')],{type:'text/csv'});
   var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='jff-vuelos-'+new Date().toISOString().slice(0,10)+'.csv';a.click();URL.revokeObjectURL(a.href);
 }
@@ -6779,7 +6847,7 @@ function exportExcel(){
       f.usdaFreed?T('export.released'):(f.usdaHold?T('export.onhold'):''),
       T(CLAIM_LABELS_KEY[f.claimStatus||'none']||CLAIM_LABELS_KEY.none),
       parseFloat(f.claimAmount)||'', parseFloat(f.claimRecovered)||'', f.claimRef||'', f.claimDate||'', f.claimDeadline||'', f.claimNotes||'',
-      f.sname, f.consignee, f.createdby, f.modifiedAt, f.podName||'', f.awbName||'', f.notes
+      f.sname, f.consignee, f.createdby, f.modifiedAt, f.podName||'', f.awbName||'', f.invoiceName||'', f.notes
     ];
   });
   var wsData = [headers].concat(rows);
@@ -7175,8 +7243,8 @@ Object.assign(I18N.es, {
   'cal.shipments': 'envíos',
   'common.in': 'en',
   'export.noflights': 'Sin vuelos para exportar.',
-  'csv.headers': 'Vuelo#,Aerolínea,Origen,Destino,ETD,ETA,Agencia,AWB,CajasEnv,CajasConf,CajasFalt,EstConf,EstVuelo,PesoBruto,PesoFact,TipoCarga,Manejo,TipoGuia,CódHS,Tarifa,TarifaEsp,CargoPeso,MAA,AWC,MYC,ESC,OtroAgente,OtroCarrier,TotalPagado,TotalCobrar,Remitente,Consignatario,CreadoPor,Modificado,POD,AWB_PDF,Notas',
-  'xlsx.headers': 'AWB #|Vuelo #|Aerolínea|Origen|Destino|ETD|ETA|Agencia|Cajas Enviadas|Cajas Confirmadas|FBE (Full Boxes)|Cajas Faltantes/Excedentes|Estado Confirmación|Estado Vuelo|Peso Bruto (kg)|Peso Facturable (kg)|Tipo Carga|Manejo Especial|Tipo Guía|Código HS|Tarifa/kg|Tarifa Esperada/kg|Cargo Peso|MAA|AWC|MYC|ESC|Otros Agente|Otros Carrier|Total Prepagado|Total Cobrar|Cajas Dañadas|Cajas Perdidas|Hold USDA|Liberadas USDA|Estado USDA|Estado Reclamo|Monto Reclamado|Monto Recuperado|N° Reclamo|Fecha Reclamo|Límite Reclamo|Notas Reclamo|Remitente|Consignatario|Creado Por|Modificado|POD|AWB PDF|Notas',
+  'csv.headers': 'Vuelo#,Aerolínea,Origen,Destino,ETD,ETA,Agencia,AWB,CajasEnv,CajasConf,CajasFalt,EstConf,EstVuelo,PesoBruto,PesoFact,TipoCarga,Manejo,TipoGuia,CódHS,Tarifa,TarifaEsp,CargoPeso,MAA,AWC,MYC,ESC,OtroAgente,OtroCarrier,TotalPagado,TotalCobrar,Remitente,Consignatario,CreadoPor,Modificado,POD,AWB_PDF,Invoice,Notas',
+  'xlsx.headers': 'AWB #|Vuelo #|Aerolínea|Origen|Destino|ETD|ETA|Agencia|Cajas Enviadas|Cajas Confirmadas|FBE (Full Boxes)|Cajas Faltantes/Excedentes|Estado Confirmación|Estado Vuelo|Peso Bruto (kg)|Peso Facturable (kg)|Tipo Carga|Manejo Especial|Tipo Guía|Código HS|Tarifa/kg|Tarifa Esperada/kg|Cargo Peso|MAA|AWC|MYC|ESC|Otros Agente|Otros Carrier|Total Prepagado|Total Cobrar|Cajas Dañadas|Cajas Perdidas|Hold USDA|Liberadas USDA|Estado USDA|Estado Reclamo|Monto Reclamado|Monto Recuperado|N° Reclamo|Fecha Reclamo|Límite Reclamo|Notas Reclamo|Remitente|Consignatario|Creado Por|Modificado|POD|AWB PDF|Invoice|Notas',
   'export.released': 'Liberado',
   'export.onhold': 'En hold',
   'export.excelok': 'Excel descargado con filtros activos',
@@ -7206,6 +7274,8 @@ Object.assign(I18N.es, {
   'toast.podsfreed': '✓ Espacio liberado: {n} POD(s) eliminados',
   'toast.noawbpdfs': 'No hay PDF de AWB guardados que borrar.',
   'toast.awbpdffreed': '✓ Espacio liberado: {n} PDF(s) de AWB eliminados',
+  'toast.noinvoices': 'No hay facturas guardadas que borrar.',
+  'toast.invoicesfreed': '✓ Espacio liberado: {n} factura(s) eliminada(s)',
   'toast.emailincomplete': 'Completa los 3 datos de EmailJS y al menos un correo.',
   'toast.sendingtest': 'Enviando correo de prueba…',
   'toast.testsent': '✓ Correo de prueba enviado. Revisa tu bandeja.',
@@ -7238,6 +7308,7 @@ Object.assign(I18N.es, {
   'toast.copyfail': 'No se pudo copiar.',
   'toast.nopod': 'Sin POD adjunto.',
   'toast.noawbpdf': 'Sin PDF de AWB guardado.',
+  'toast.noinvoice': 'Sin factura guardada.',
   'toast.podopenerr': 'No se pudo abrir el POD',
   'toast.selectorigindest': 'Selecciona origen y destino.',
   'toast.selectcreator': 'Selecciona quién crea este envío.',
@@ -7262,6 +7333,7 @@ Object.assign(I18N.es, {
   'confirm.logout': '¿Cerrar sesión?',
   'confirm.deletepods': '¿Borrar {n} archivo(s) POD guardados?\n\nLos datos de los vuelos se conservan — solo se elimina la imagen/PDF adjunto, tanto en este navegador como en la base de datos compartida.',
   'confirm.deleteawbpdfs': '¿Borrar {n} PDF de AWB guardados?\n\nLos datos ya extraídos del vuelo se conservan — solo se elimina el archivo PDF adjunto, tanto en este navegador como en la base de datos compartida.',
+  'confirm.deleteinvoices': '¿Borrar {n} factura(s) guardadas?\n\nLos datos ya extraídos del vuelo se conservan — solo se elimina el archivo adjunto, tanto en este navegador como en la base de datos compartida.',
   'confirm.restorebackup': '¿Restaurar este respaldo?\n\n{nfl} vuelos y {nag} agencias.\n\nEsto REEMPLAZA todos los datos actuales. Se recomienda exportar un respaldo antes.',
   'confirm.demoanyway': 'Ya tienes vuelos guardados. ¿Agregar los 7 vuelos de ejemplo de todos modos?',
   'confirm.dupawb': 'Ya existe un envío con el AWB {awb} (vuelo {num}, creado por {by}).\n\n¿Abrir ese envío para editarlo en vez de crear uno nuevo?\n\nAceptar = abrir el existente. Cancelar = seguir creando uno nuevo (puede fallar al guardar).',
@@ -7457,8 +7529,10 @@ Object.assign(I18N.es, {
   'detail.contact': 'Contacto',
   'detail.phone': 'Teléfono',
   'detail.awbpdf': 'PDF del AWB',
+  'detail.invoicepdf': 'Factura (Invoice)',
   'detail.viewdownload': 'Ver/Descargar',
   'detail.notsaved': 'No guardado',
+  'detail.noinvoicesaved': 'Se completa sola cuando llega el correo de K&M — todavía no llegó',
   'detail.sec.boxcount': 'CONTEO DE CAJAS',
   'detail.boxmissing': 'Cajas faltantes/excedentes',
   'detail.confstatus': 'Estado conf.',
@@ -7634,6 +7708,7 @@ Object.assign(I18N.es, {
   'set.backup.restore': '📥 Restaurar desde respaldo',
   'set.backup.purgepods': '🗑 Liberar espacio (borrar PODs adjuntos)',
   'set.backup.purgeawbs': '🗑 Liberar espacio (borrar PDF de AWB guardados)',
+  'set.backup.purgeinvoices': '🗑 Liberar espacio (borrar facturas guardadas)',
   'set.savedagencies': 'Agencias guardadas',
   'set.noagenciesyet': 'Sin agencias aún.',
   'rep.period.range': 'del {from} al {to}',
@@ -7701,6 +7776,7 @@ Object.assign(I18N.es, {
   'settings.storage.of': 'de',
   'settings.storage.podsattached': 'POD adjuntos',
   'settings.storage.awbssaved': 'PDF de AWB guardados',
+  'settings.storage.invoicessaved': 'facturas guardadas',
   'settings.storage.freeup': 'Conviene liberar espacio (los datos ya están a salvo en Supabase)',
   'settings.backup.none': 'Sin copia .json exportada todavía (opcional)',
   'settings.backup.today': 'Último respaldo: hoy ✓',
@@ -7760,6 +7836,7 @@ Object.assign(I18N.es, {
   'storagealert.exportnow': 'Exportar respaldo ahora',
   'storagealert.deletepods': 'Borrar PODs',
   'storagealert.deleteawbs': 'Borrar PDF de AWB',
+  'storagealert.deleteinvoices': 'Borrar facturas',
   'scanusage.estimate': 'Estimado con {n} vuelos/mes',
   'scanusage.callspermonth': '{n} consultas/mes',
   'scanusage.noflightsyet': 'sin vuelos aún; 77 es una operación típica',
@@ -8212,8 +8289,8 @@ Object.assign(I18N.en, {
   'cal.shipments': 'shipments',
   'common.in': 'in',
   'export.noflights': 'No flights to export.',
-  'csv.headers': 'Flight#,Airline,Origin,Destination,ETD,ETA,Agency,AWB,BoxesSent,BoxesConf,BoxesMissing,ConfStatus,FlightStatus,GrossWeight,ChargeableWeight,CargoType,Handling,GuideType,HSCode,Rate,ExpRate,WeightCharge,MAA,AWC,MYC,ESC,OtherAgent,OtherCarrier,TotalPaid,TotalCollect,Shipper,Consignee,CreatedBy,Modified,POD,AWB_PDF,Notes',
-  'xlsx.headers': 'AWB #|Flight #|Airline|Origin|Destination|ETD|ETA|Agency|Boxes Sent|Boxes Confirmed|FBE (Full Boxes)|Missing/Excess Boxes|Confirmation Status|Flight Status|Gross Weight (kg)|Chargeable Weight (kg)|Cargo Type|Special Handling|Guide Type|HS Code|Rate/kg|Expected Rate/kg|Weight Charge|MAA|AWC|MYC|ESC|Other Agent|Other Carrier|Total Prepaid|Total to Collect|Damaged Boxes|Lost Boxes|USDA Hold|USDA Released|USDA Status|Claim Status|Claimed Amount|Recovered Amount|Claim #|Claim Date|Claim Deadline|Claim Notes|Shipper|Consignee|Created By|Modified|POD|AWB PDF|Notes',
+  'csv.headers': 'Flight#,Airline,Origin,Destination,ETD,ETA,Agency,AWB,BoxesSent,BoxesConf,BoxesMissing,ConfStatus,FlightStatus,GrossWeight,ChargeableWeight,CargoType,Handling,GuideType,HSCode,Rate,ExpRate,WeightCharge,MAA,AWC,MYC,ESC,OtherAgent,OtherCarrier,TotalPaid,TotalCollect,Shipper,Consignee,CreatedBy,Modified,POD,AWB_PDF,Invoice,Notes',
+  'xlsx.headers': 'AWB #|Flight #|Airline|Origin|Destination|ETD|ETA|Agency|Boxes Sent|Boxes Confirmed|FBE (Full Boxes)|Missing/Excess Boxes|Confirmation Status|Flight Status|Gross Weight (kg)|Chargeable Weight (kg)|Cargo Type|Special Handling|Guide Type|HS Code|Rate/kg|Expected Rate/kg|Weight Charge|MAA|AWC|MYC|ESC|Other Agent|Other Carrier|Total Prepaid|Total to Collect|Damaged Boxes|Lost Boxes|USDA Hold|USDA Released|USDA Status|Claim Status|Claimed Amount|Recovered Amount|Claim #|Claim Date|Claim Deadline|Claim Notes|Shipper|Consignee|Created By|Modified|POD|AWB PDF|Invoice|Notes',
   'export.released': 'Released',
   'export.onhold': 'On hold',
   'export.excelok': 'Excel downloaded with active filters',
@@ -8243,6 +8320,8 @@ Object.assign(I18N.en, {
   'toast.podsfreed': '✓ Space freed: {n} POD(s) deleted',
   'toast.noawbpdfs': 'No saved AWB PDFs to delete.',
   'toast.awbpdffreed': '✓ Space freed: {n} AWB PDF(s) deleted',
+  'toast.noinvoices': 'No saved invoices to delete.',
+  'toast.invoicesfreed': '✓ Space freed: {n} invoice(s) deleted',
   'toast.emailincomplete': 'Complete the 3 EmailJS details and at least one email.',
   'toast.sendingtest': 'Sending test email…',
   'toast.testsent': '✓ Test email sent. Check your inbox.',
@@ -8275,6 +8354,7 @@ Object.assign(I18N.en, {
   'toast.copyfail': 'Could not copy.',
   'toast.nopod': 'No POD attached.',
   'toast.noawbpdf': 'No saved AWB PDF.',
+  'toast.noinvoice': 'No saved invoice.',
   'toast.podopenerr': 'Could not open the POD',
   'toast.selectorigindest': 'Select origin and destination.',
   'toast.selectcreator': 'Select who created this shipment.',
@@ -8299,6 +8379,7 @@ Object.assign(I18N.en, {
   'confirm.logout': 'Sign out?',
   'confirm.deletepods': 'Delete {n} saved POD file(s)?\n\nFlight data is kept — only the attached image/PDF is deleted, both in this browser and in the shared database.',
   'confirm.deleteawbpdfs': 'Delete {n} saved AWB PDF(s)?\n\nAlready-extracted flight data is kept — only the attached PDF file is deleted, both in this browser and in the shared database.',
+  'confirm.deleteinvoices': 'Delete {n} saved invoice(s)?\n\nAlready-extracted flight data is kept — only the attached file is deleted, both in this browser and in the shared database.',
   'confirm.restorebackup': 'Restore this backup?\n\n{nfl} flights and {nag} agencies.\n\nThis REPLACES all current data. Exporting a backup first is recommended.',
   'confirm.demoanyway': 'You already have saved flights. Add the 7 sample flights anyway?',
   'confirm.dupawb': 'A shipment with AWB {awb} already exists (flight {num}, created by {by}).\n\nOpen that shipment to edit it instead of creating a new one?\n\nOK = open the existing one. Cancel = keep creating a new one (may fail to save).',
@@ -8494,8 +8575,10 @@ Object.assign(I18N.en, {
   'detail.contact': 'Contact',
   'detail.phone': 'Phone',
   'detail.awbpdf': 'AWB PDF',
+  'detail.invoicepdf': 'Invoice',
   'detail.viewdownload': 'View/Download',
   'detail.notsaved': 'Not saved',
+  'detail.noinvoicesaved': 'Fills in automatically when the K&M email arrives — not yet received',
   'detail.sec.boxcount': 'BOX COUNT',
   'detail.boxmissing': 'Missing/extra boxes',
   'detail.confstatus': 'Conf. status',
@@ -8671,6 +8754,7 @@ Object.assign(I18N.en, {
   'set.backup.restore': '📥 Restore from backup',
   'set.backup.purgepods': '🗑 Free up space (delete attached PODs)',
   'set.backup.purgeawbs': '🗑 Free up space (delete saved AWB PDFs)',
+  'set.backup.purgeinvoices': '🗑 Free up space (delete saved invoices)',
   'set.savedagencies': 'Saved Agencies',
   'set.noagenciesyet': 'No agencies yet.',
   'rep.period.range': 'from {from} to {to}',
@@ -8738,6 +8822,7 @@ Object.assign(I18N.en, {
   'settings.storage.of': 'of',
   'settings.storage.podsattached': 'attached PODs',
   'settings.storage.awbssaved': 'saved AWB PDFs',
+  'settings.storage.invoicessaved': 'saved invoices',
   'settings.storage.freeup': 'Consider freeing up space (your data is already safe in Supabase)',
   'settings.backup.none': 'No .json backup exported yet (optional)',
   'settings.backup.today': 'Last backup: today ✓',
@@ -8797,6 +8882,7 @@ Object.assign(I18N.en, {
   'storagealert.exportnow': 'Export backup now',
   'storagealert.deletepods': 'Delete PODs',
   'storagealert.deleteawbs': 'Delete AWB PDFs',
+  'storagealert.deleteinvoices': 'Delete invoices',
   'scanusage.estimate': 'Estimated with {n} flights/month',
   'scanusage.callspermonth': '{n} calls/month',
   'scanusage.noflightsyet': 'no flights yet; 77 is a typical operation',
